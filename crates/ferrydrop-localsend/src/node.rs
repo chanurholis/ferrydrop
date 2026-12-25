@@ -251,8 +251,16 @@ impl Node {
             || shared.receiving.cancel(transfer_id, &shared.server).await
     }
 
-    /// Goes offline.
+    /// Cancels all transfers and goes offline.
     pub async fn stop(self) {
+        let cancel = async {
+            let shared = &self.shared;
+            shared.sending.cancel_all().await;
+            shared.receiving.cancel_all(&shared.server).await;
+        };
+        if tokio::time::timeout(STOP_TIMEOUT, cancel).await.is_err() {
+            tracing::warn!("not every transfer was cancelled in time");
+        }
         self.shared.shutdown.cancel();
         self.shared.discovery.stop().await;
         self.shared.receiving.wait_for_answers().await;

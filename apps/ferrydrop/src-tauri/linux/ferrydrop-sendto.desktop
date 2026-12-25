@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=FerryDrop
+Comment=Send files to nearby devices
+Comment[id]=Kirim berkas ke perangkat di sekitar
+Icon=ferrydrop-app
+Exec=ferrydrop-app %F
+TryExec=ferrydrop-app

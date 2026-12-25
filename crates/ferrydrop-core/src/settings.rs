@@ -45,6 +45,8 @@ pub struct Settings {
     pub download_dir: PathBuf,
     /// The network port to listen on.
     pub port: u16,
+    /// Whether the app keeps receiving after its window was closed.
+    pub keep_running: bool,
 }
 
 impl Default for Settings {
@@ -58,6 +60,7 @@ impl Default for Settings {
             },
             download_dir: default_download_dir(),
             port: DEFAULT_PORT,
+            keep_running: true,
         }
     }
 }
@@ -125,6 +128,7 @@ mod tests {
             device_name: "Living room".to_owned(),
             download_dir: PathBuf::from("inbox"),
             port: 40000,
+            keep_running: false,
         };
 
         settings.save(dir.path()).unwrap();

@@ -66,6 +66,7 @@ export interface Settings {
   device_name: string;
   download_dir: string;
   port: number;
+  keep_running: boolean;
 }
 
 export interface Overview {

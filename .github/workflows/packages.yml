@@ -87,11 +87,19 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -qq --yes $(find "$PWD/dist" -name '*.deb') \
-            dbus-daemon imagemagick openbox xdotool xvfb
+            dbus-daemon desktop-file-utils imagemagick openbox python3-gi xdotool xvfb
+      - name: Check that the AppImage brings its own library for the tray icon
+        run: |
+          image=$(find "$PWD/dist" -name '*.AppImage')
+          chmod +x "$image"
+          cd "$RUNNER_TEMP"
+          "$image" --appimage-extract 'usr/lib/libayatana-appindicator3*' >/dev/null
+          ls squashfs-root/usr/lib/libayatana-appindicator3.so.1
       - name: Use the window with the keyboard
         run: |
+          desktop-file-validate /usr/share/Thunar/sendto/ferrydrop.desktop
           dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1000x760x24" \
-            sh -c 'openbox & python3 tests/interop/app.py ferrydrop-app ferrydrop screenshots'
+            sh -c 'openbox & /usr/bin/python3 tests/interop/app.py ferrydrop-app ferrydrop screenshots'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -3,7 +3,7 @@
 
 Usage: app.py <app program> <ferrydrop program> <folder for screenshots>
 
-It needs an X server, a window manager, xdotool and ImageMagick.
+It needs an X server, a window manager, D-Bus, xdotool, ImageMagick and the Python bindings of GLib.
 """
 
 import os
@@ -11,8 +11,11 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
+
+from gi.repository import Gio, GLib
 
 APP_PORT = 53340
 RECEIVER_PORT = 53341
@@ -29,6 +32,8 @@ def main() -> None:
         test.receive_file_in_app()
         test.decline_file_in_app()
         test.receive_link_in_app()
+        test.receive_with_closed_window()
+        test.open_file_from_file_manager()
         test.show_dark_theme()
 
 
@@ -121,11 +126,43 @@ class Test:
         self.screenshot("5-link")
         print("OK: received a link")
 
+    def receive_with_closed_window(self) -> None:
+        notifications = Notifications()
+        press("alt+F4")
+        time.sleep(1)
+        expect(self.process.poll() is None, "Closing the window ended the app")
+        expect(not self.is_window_visible(), "The window is still visible")
+
+        source = self.root / "in the background.bin"
+        source.write_bytes(os.urandom(100_000))
+        sender = self.send(str(source))
+        expect(sender.wait(TIMEOUT) == 0, "The notification did not accept the file")
+        expect((self.inbox / source.name).read_bytes() == source.read_bytes(), "The file is different")
+        titles = notifications.titles()
+        expect(titles[0] == "Phone wants to send 1 file", f"The notifications were: {titles}")
+        print("OK: accepted a file in a notification while the window was closed")
+
+    def open_file_from_file_manager(self) -> None:
+        entry = Path("/usr/share/Thunar/sendto/ferrydrop.desktop").read_text()
+        expect("Exec=ferrydrop-app %F" in entry, "Thunar does not know FerryDrop")
+        source = self.root / "from Thunar.txt"
+        source.write_text("hello")
+        # A second start hands the file to the running app, and shows its window again.
+        output(self.app, str(source))
+        time.sleep(1)
+        expect(self.is_window_visible(), "The window did not open again")
+        self.screenshot("6-file-manager")
+        print("OK: opened a file from the file manager")
+
+    def is_window_visible(self) -> bool:
+        search = ["xdotool", "search", "--onlyvisible", "--name", "^FerryDrop$"]
+        return subprocess.run(search, capture_output=True, timeout=TIMEOUT).returncode == 0
+
     def show_dark_theme(self) -> None:
         self.process.terminate()
         self.process.wait(TIMEOUT)
         self.process = self.start_app({"GTK_THEME": "Adwaita:dark"})
-        self.screenshot("6-dark")
+        self.screenshot("7-dark")
         self.process.terminate()
         self.process.wait(TIMEOUT)
 
@@ -141,6 +178,75 @@ class Test:
     def screenshot(self, name: str) -> None:
         time.sleep(0.5)
         output("import", "-window", "root", str(self.screenshots / f"{name}.png"))
+
+
+class Notifications:
+    """Shows no notifications, but presses "Accept" in every one that has this button."""
+
+    INTERFACE = """
+    <node><interface name="org.freedesktop.Notifications">
+      <method name="GetCapabilities"><arg type="as" direction="out"/></method>
+      <method name="GetServerInformation">
+        <arg type="s" direction="out"/><arg type="s" direction="out"/>
+        <arg type="s" direction="out"/><arg type="s" direction="out"/>
+      </method>
+      <method name="CloseNotification"><arg type="u" direction="in"/></method>
+      <method name="Notify">
+        <arg type="s" direction="in"/><arg type="u" direction="in"/><arg type="s" direction="in"/>
+        <arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="as" direction="in"/>
+        <arg type="a{sv}" direction="in"/><arg type="i" direction="in"/>
+        <arg type="u" direction="out"/>
+      </method>
+      <signal name="ActionInvoked"><arg type="u"/><arg type="s"/></signal>
+      <signal name="NotificationClosed"><arg type="u"/><arg type="u"/></signal>
+    </interface></node>"""
+    NAME = "org.freedesktop.Notifications"
+    PATH = "/org/freedesktop/Notifications"
+
+    def __init__(self) -> None:
+        self.received: list[tuple[str, list[str]]] = []
+        ready = threading.Event()
+        threading.Thread(target=self.run, args=(ready,), daemon=True).start()
+        expect(ready.wait(TIMEOUT), "The notification service did not start")
+
+    def titles(self) -> list[str]:
+        return [title for title, _ in self.received]
+
+    def run(self, ready: threading.Event) -> None:
+        context = GLib.MainContext.new()
+        context.push_thread_default()
+        connection = Gio.bus_get_sync(Gio.BusType.SESSION)
+        interface = Gio.DBusNodeInfo.new_for_xml(self.INTERFACE).interfaces[0]
+        connection.register_object(self.PATH, interface, self.call, None, None)
+        flags = Gio.BusNameOwnerFlags.NONE
+        Gio.bus_own_name_on_connection(connection, self.NAME, flags, lambda *_: ready.set(), None)
+        GLib.MainLoop.new(context, False).run()
+
+    def call(self, connection, _sender, _path, _interface, method, parameters, invocation) -> None:
+        if method == "GetCapabilities":
+            invocation.return_value(GLib.Variant("(as)", (["actions", "body"],)))
+        elif method == "GetServerInformation":
+            invocation.return_value(GLib.Variant("(ssss)", ("Test", "FerryDrop", "1", "1.2")))
+        elif method == "Notify":
+            _, _, _, title, _, actions, _, _ = parameters.unpack()
+            self.received.append((title, actions))
+            number = len(self.received)
+            invocation.return_value(GLib.Variant("(u)", (number,)))
+            if "accept" in actions:
+                # The app needs a moment to wait for the answer.
+                source = GLib.timeout_source_new(500)
+                source.set_callback(lambda *_: self.accept(connection, number))
+                source.attach(GLib.MainContext.get_thread_default())
+        else:
+            invocation.return_value(None)
+
+    def accept(self, connection, number: int) -> bool:
+        for signal, values in [
+            ("ActionInvoked", GLib.Variant("(us)", (number, "accept"))),
+            ("NotificationClosed", GLib.Variant("(uu)", (number, 2))),
+        ]:
+            connection.emit_signal(None, self.PATH, self.NAME, signal, values)
+        return GLib.SOURCE_REMOVE
 
 
 def press(*keys: str) -> None:

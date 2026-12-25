@@ -20,10 +20,14 @@ export const startSharing = (paths: string[], pin: string | null) =>
 export const stopSharing = () => invoke<void>("stop_sharing");
 export const saveSettings = (settings: Settings) => invoke<Overview>("save_settings", { settings });
 export const showFile = (path: string) => invoke<void>("show_file", { path });
+export const takeOpenedFiles = () => invoke<string[]>("take_opened_files");
 export const openLink = (url: string) => invoke<void>("open_link", { url });
 
 export const onCoreEvent = (handle: (event: CoreEvent) => void) =>
   listen<CoreEvent>("core", ({ payload }) => handle(payload));
+
+/** Tells when a file manager opened files with this app. */
+export const onOpened = (handle: () => void) => listen("opened", handle);
 
 export interface DragHandlers {
   over: () => void;

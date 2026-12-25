@@ -23,7 +23,9 @@ The other device needs the FerryDrop or [LocalSend](https://localsend.org) app, 
 network.
 
 - **Send:** drop files on the window or write a text, then select a device.
-- **Receive:** keep the app open. It asks before it saves files.
+- **Receive:** the app asks before it saves files. It keeps running in the tray when you close the window,
+  and shows a notification with the buttons Accept and Decline. You can change this in the settings.
+- **From the file manager:** in Thunar, right-click files and select **Send To > FerryDrop**.
 - **Share without an app:** select **Show QR code**, then scan the code with the other device. Its browser
   can download your files and send files back. The connection is not encrypted, so use this only in a
   network that you trust.

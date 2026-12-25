@@ -164,7 +164,7 @@ button.quiet {
   outline-offset: 2px;
 }
 
-input:not([type="radio"]),
+input:not([type="radio"], [type="checkbox"]),
 textarea {
   width: 100%;
   min-width: 0;

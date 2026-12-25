@@ -131,7 +131,16 @@ async fn send(
 
 /// Accepts or refuses an offer. Returns `false` if the sender did not wait.
 #[tauri::command]
-pub async fn answer(offer_id: String, accept: bool, service: State<'_, Service>) -> Result<bool> {
+pub async fn answer(
+    app: AppHandle,
+    offer_id: String,
+    accept: bool,
+    service: State<'_, Service>,
+) -> Result<bool> {
+    #[cfg(desktop)]
+    crate::notifications::dismiss(&app, &offer_id, "FerryDrop");
+    #[cfg(mobile)]
+    let _ = app;
     Ok(service.online().await?.node.answer(&offer_id, accept))
 }
 
@@ -177,6 +186,18 @@ pub async fn open_link(url: String) -> Result<()> {
         return Err(CommandError::NotAWebLink);
     }
     Ok(tauri_plugin_opener::open_url(url, None::<&str>)?)
+}
+
+/// Returns the files that were opened with this app, and forgets them.
+#[tauri::command]
+pub async fn take_opened_files(app: AppHandle) -> Vec<PathBuf> {
+    #[cfg(desktop)]
+    return app.state::<crate::desktop::OpenedFiles>().take();
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        Vec::new()
+    }
 }
 
 /// Other kinds of links can start programs, so they are refused.

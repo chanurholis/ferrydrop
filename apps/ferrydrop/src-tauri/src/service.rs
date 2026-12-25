@@ -132,6 +132,22 @@ impl Service {
         }
     }
 
+    /// Whether the app stays online when its window is closed.
+    pub async fn keeps_running(&self) -> bool {
+        let online = self.online.read().await;
+        online
+            .as_ref()
+            .is_some_and(|online| online.settings.keep_running)
+    }
+
+    /// Cancels everything and goes offline.
+    pub async fn stop(&self) {
+        self.stop_sharing().await;
+        if let Some(online) = self.online.write().await.take() {
+            online.node.stop().await;
+        }
+    }
+
     /// Saves the settings and goes online again with them.
     pub async fn change_settings(&self, settings: Settings) -> Result<Overview, ServiceError> {
         let settings = check(settings)?;
@@ -214,6 +230,7 @@ mod tests {
             device_name: "Desk".to_owned(),
             download_dir: dir.to_owned(),
             port: 0,
+            ..Settings::default()
         };
         settings.save(dir).unwrap();
         settings

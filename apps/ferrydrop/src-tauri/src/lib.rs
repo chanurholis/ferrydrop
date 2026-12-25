@@ -4,11 +4,19 @@
 //! does.
 
 mod commands;
+#[cfg(desktop)]
+mod desktop;
+#[cfg(desktop)]
+mod notifications;
 mod service;
+#[cfg(desktop)]
+mod texts;
 
 use std::process::ExitCode;
 
-use tauri::{AppHandle, Emitter, Manager};
+#[cfg(desktop)]
+use tauri::Manager;
+use tauri::{AppHandle, Emitter};
 use tracing_subscriber::filter::LevelFilter;
 
 use crate::service::Service;
@@ -25,9 +33,26 @@ pub fn run() -> ExitCode {
     #[cfg(desktop)]
     {
         // This plugin must be the first one.
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            show_window(app);
-        }));
+        builder = builder
+            .plugin(tauri_plugin_single_instance::init(
+                |app, arguments, folder| {
+                    desktop::started_again(app, arguments, &folder);
+                },
+            ))
+            .manage(notifications::ShownOffers::default())
+            .manage(opened_files())
+            .setup(|app| {
+                if let Err(error) = desktop::create_tray(app.handle()) {
+                    tracing::warn!("there is no tray icon: {error}");
+                }
+                Ok(())
+            })
+            .on_window_event(|window, event| {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    desktop::close_window(window.app_handle());
+                }
+            });
     }
     let result = builder
         .plugin(tauri_plugin_dialog::init())
@@ -47,6 +72,7 @@ pub fn run() -> ExitCode {
             commands::save_settings,
             commands::show_file,
             commands::open_link,
+            commands::take_opened_files,
         ])
         .run(tauri::generate_context!());
 
@@ -71,22 +97,26 @@ fn start_logging() {
         .init();
 }
 
+/// The files that this app was started with.
 #[cfg(desktop)]
-fn show_window(app: &AppHandle) {
-    let Some(window) = app.get_webview_window("main") else {
-        return;
-    };
-    let result = window
-        .show()
-        .and_then(|()| window.unminimize())
-        .and_then(|()| window.set_focus());
-    if let Err(error) = result {
-        tracing::warn!("cannot show the window: {error}");
-    }
+fn opened_files() -> desktop::OpenedFiles {
+    let opened = desktop::OpenedFiles::default();
+    opened.add(
+        std::env::args_os(),
+        &std::env::current_dir().unwrap_or_default(),
+    );
+    opened
 }
 
-/// Forwards an event from `ferrydrop-core` to the window.
+/// Handles an event from `ferrydrop-core`.
 fn forward(app: &AppHandle, event: &ferrydrop_core::Event) {
+    emit(app, event);
+    #[cfg(desktop)]
+    notifications::notify(app, event);
+}
+
+/// Gives an event to the window.
+fn emit(app: &AppHandle, event: &ferrydrop_core::Event) {
     if let Err(error) = app.emit(CORE_EVENT, event) {
         tracing::warn!("the window did not get an event: {error}");
     }
