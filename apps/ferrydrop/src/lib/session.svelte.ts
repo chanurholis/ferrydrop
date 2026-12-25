@@ -5,14 +5,16 @@ import type {
   Link,
   Offer,
   Overview,
+  Sender,
   SharingEnd,
   Transfer,
+  Trust,
   TrustedDevice,
 } from "./types";
 
 export type Activity =
   | { kind: "transfer"; id: string; transfer: Transfer }
-  | { kind: "message"; id: string; sender: string; text: string };
+  | { kind: "message"; id: string; sender: Sender; trust: Trust; text: string };
 
 /** Older entries are removed, so that the window stays fast. */
 const MAX_ACTIVITY = 100;
@@ -65,7 +67,8 @@ export class Session {
         this.#add({
           kind: "message",
           id: `message-${this.#messages}`,
-          sender: event.sender.name,
+          sender: event.sender,
+          trust: event.trust,
           text: event.text,
         });
         break;

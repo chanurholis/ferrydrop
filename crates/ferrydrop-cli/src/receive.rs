@@ -76,6 +76,8 @@ async fn receive(
                 if options.yes {
                     session.node.answer(&offer.id, true);
                 } else {
+                    // An answer that came too late belongs to an older question.
+                    answers.forget();
                     print!("Accept? [y/N] ");
                     io::stdout().flush()?;
                     asked = Some(offer.id);
@@ -87,8 +89,15 @@ async fn receive(
                     println!("\nThe sender did not wait.");
                 }
             }
-            Event::Message { sender, text } => {
+            Event::Message {
+                sender,
+                trust,
+                text,
+            } => {
                 if !json {
+                    if let Some(warning) = output::warning(&sender, trust) {
+                        println!("{warning}");
+                    }
                     println!("{}: {}", sender.name, clean_text(&text));
                 }
                 if options.once {
@@ -152,6 +161,11 @@ struct Answers {
 }
 
 impl Answers {
+    /// Ignores everything that was typed until now.
+    fn forget(&mut self) {
+        while let Some(Ok(_)) = self.lines.as_mut().map(mpsc::UnboundedReceiver::try_recv) {}
+    }
+
     /// Waits for the next answer. Only "y" and "yes" accept.
     async fn next(&mut self) -> bool {
         let lines = self.lines.get_or_insert_with(read_lines);

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { fileName, formatBytes, formatSeconds, isWebLink, secondsLeft } from "./format";
+import { fileName, formatBytes, formatSeconds, isWebLink, looksLike, secondsLeft } from "./format";
 import type { Transfer } from "./types";
 
 test("shows sizes with a fitting unit", () => {
@@ -28,6 +28,11 @@ test("finds the file name in paths of every system", () => {
   expect(fileName("/home/user/photo.jpg")).toBe("photo.jpg");
   expect(fileName("C:\\Users\\user\\photo.jpg")).toBe("photo.jpg");
   expect(fileName("/home/user/photos/")).toBe("photos");
+});
+
+test("invisible characters do not make a name different", () => {
+  expect(looksLike("Mom\u200b's phone", "mom's  phone")).toBe(true);
+  expect(looksLike("Mom's phone 2", "Mom's phone")).toBe(false);
 });
 
 test("only a single web link counts as a link", () => {

@@ -1,6 +1,12 @@
 //! Tells the user what happens while the window is closed or in the background.
 
-use std::{collections::HashMap, sync::Mutex};
+use std::{
+    collections::HashMap,
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
 
 use ferrydrop_core::{Direction, Event, Transfer, TransferState, Trust, text::clean_text};
 use notify_rust::{Notification, Timeout};
@@ -11,6 +17,11 @@ use crate::service::{Service, ServiceError};
 use crate::texts::{count_files, explain, text};
 
 const MAX_BODY_CHARACTERS: usize = 200;
+
+/// Each notification uses a thread until it is closed.
+const MAX_OPEN: usize = 20;
+
+static OPEN: AtomicUsize = AtomicUsize::new(0);
 
 /// The offers that are shown as notifications, with the numbers of the notifications.
 /// Only Linux needs them.
@@ -47,9 +58,18 @@ pub fn notify(app: &AppHandle, event: &Event) {
             }
             show(app, &title, &lines.join("\n"), Some(offer.id.clone()));
         }
-        Event::Message { sender, text: body } if !is_visible(app) => {
+        Event::Message {
+            sender,
+            trust,
+            text: body,
+        } if !is_visible(app) => {
             let title = text("messageFrom", &[("name", &sender.name)]);
-            show(app, &title, body, None);
+            let warning = text("offer.changed", &[("name", &sender.name)]);
+            if *trust == Trust::Changed {
+                show(app, &title, &format!("{warning}\n{body}"), None);
+            } else {
+                show(app, &title, body, None);
+            }
         }
         Event::Transfer { transfer } => {
             if let Some(state) = result(transfer).filter(|_| !is_visible(app)) {
@@ -104,13 +124,24 @@ fn show(app: &AppHandle, title: &str, body: &str, offer: Option<String>) {
         notification.app_id(&app.config().identifier);
     }
 
+    // Another device can cause many notifications. Offers are limited elsewhere.
+    let count = OPEN.fetch_add(1, Ordering::Relaxed);
+    if count >= MAX_OPEN && offer.is_none() {
+        OPEN.fetch_sub(1, Ordering::Relaxed);
+        return;
+    }
     let app = app.clone();
     // Waiting for a click blocks, so every notification has its own thread.
-    std::thread::spawn(move || {
+    let thread = std::thread::Builder::new().spawn(move || {
         if let Err(error) = wait(&app, notification, offer) {
             tracing::warn!("cannot show a notification: {error}");
         }
+        OPEN.fetch_sub(1, Ordering::Relaxed);
     });
+    if let Err(error) = thread {
+        OPEN.fetch_sub(1, Ordering::Relaxed);
+        tracing::warn!("cannot show a notification: {error}");
+    }
 }
 
 #[cfg(target_os = "linux")]

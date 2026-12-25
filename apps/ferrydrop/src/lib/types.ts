@@ -103,7 +103,7 @@ export type CoreEvent =
   | { event: "devices"; devices: Device[] }
   | { event: "offer"; offer: Offer }
   | { event: "offer_withdrawn"; id: string }
-  | { event: "message"; sender: Sender; text: string }
+  | { event: "message"; sender: Sender; trust: Trust; text: string }
   | { event: "transfer"; transfer: Transfer }
   | { event: "sharing_ended"; reason: SharingEnd };
 

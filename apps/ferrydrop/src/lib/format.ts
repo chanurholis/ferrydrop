@@ -48,6 +48,18 @@ export function fileName(path: string): string {
   return path.split(/[\\/]/).findLast((part) => part !== "") ?? path;
 }
 
+/** Whether people cannot see a difference between two names. Invisible characters do not count. */
+export function looksLike(first: string, second: string): boolean {
+  const visible = (name: string) =>
+    name
+      .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
+      .trim()
+      .split(/\s+/)
+      .join(" ")
+      .toLowerCase();
+  return visible(first) === visible(second);
+}
+
 /** Whether the whole text is one web link. */
 export function isWebLink(text: string): boolean {
   return /^https?:\/\/\S+$/.test(text.trim());

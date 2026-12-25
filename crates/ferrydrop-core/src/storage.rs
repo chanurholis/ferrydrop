@@ -165,11 +165,17 @@ pub fn safe_path(name: &str) -> PathBuf {
 
     // Keep the last parts, because they hold the file name.
     let skipped = parts.len().saturating_sub(MAX_DEPTH);
-    if parts.is_empty() {
-        PathBuf::from(FALLBACK_NAME)
-    } else {
-        parts.into_iter().skip(skipped).collect()
-    }
+    let mut parts = parts.into_iter().skip(skipped);
+    let Some(first) = parts.next() else {
+        return PathBuf::from(FALLBACK_NAME);
+    };
+    // Hidden files at the top are special if somebody saves to the home folder: programs start or
+    // change with them. Inside a received folder they are harmless.
+    let first = match first.strip_prefix('.') {
+        Some(rest) => format!("_{rest}"),
+        None => first,
+    };
+    std::iter::once(first).chain(parts).collect()
 }
 
 fn safe_name(name: &str) -> String {
@@ -276,7 +282,9 @@ mod tests {
             ("", "file"),
             ("..", "file"),
             ("photo.jpg", "photo.jpg"),
-            (".hidden", ".hidden"),
+            (".bashrc", "_bashrc"),
+            (".config/autostart/a.desktop", "_config/autostart/a.desktop"),
+            ("project/.gitignore", "project/.gitignore"),
             ("a:b?.txt", "a_b_.txt"),
             ("line\nbreak", "line_break"),
             ("photo\u{202e}gpj.exe", "photo_gpj.exe"),

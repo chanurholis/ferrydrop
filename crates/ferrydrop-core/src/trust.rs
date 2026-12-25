@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 
-use crate::config_file::{self, ConfigFileError};
+use crate::{
+    config_file::{self, ConfigFileError},
+    text::visible_name,
+};
 
 const FILE_NAME: &str = "trusted.toml";
 
@@ -59,11 +62,12 @@ impl TrustStore {
 
     /// What is known about the device that says it is called `name`. `id` is its proven identity.
     pub fn check(&self, name: &str, id: Option<&str>) -> Trust {
+        let name = visible_name(name);
         let content = self.content.lock();
         let mut devices = content.devices.iter();
         if devices.clone().any(|device| Some(device.id.as_str()) == id) {
             Trust::Trusted
-        } else if devices.any(|device| device.name == name) {
+        } else if devices.any(|device| visible_name(&device.name) == name) {
             Trust::Changed
         } else {
             Trust::Unknown

@@ -79,10 +79,15 @@ describe("Session", () => {
 
   test("shows the newest message first and forgets old ones", () => {
     for (let count = 1; count <= 150; count += 1) {
-      session.handle({ event: "message", sender: offer.sender, text: `Text ${count}` });
+      session.handle({
+        event: "message",
+        sender: offer.sender,
+        trust: "unknown",
+        text: `Text ${count}`,
+      });
     }
 
     expect(session.activity).toHaveLength(100);
-    expect(session.activity[0]).toMatchObject({ sender: "Phone", text: "Text 150" });
+    expect(session.activity[0]).toMatchObject({ sender: { name: "Phone" }, text: "Text 150" });
   });
 });

@@ -14,6 +14,35 @@ pub fn is_misleading(character: char) -> bool {
         )
 }
 
+/// Returns what people see of a name, to compare names. Invisible characters and capital letters make
+/// no difference, so a device cannot use them to look like another one.
+pub fn visible_name(name: &str) -> String {
+    let visible: String = name
+        .chars()
+        .filter(|character| !is_invisible(*character))
+        .collect();
+    let words: Vec<&str> = visible.split_whitespace().collect();
+    words.join(" ").to_lowercase()
+}
+
+/// These characters have a meaning in some languages and emojis, so names can keep them.
+fn is_invisible(character: char) -> bool {
+    matches!(
+        character,
+        '\u{ad}'
+            | '\u{34f}'
+            | '\u{61c}'
+            | '\u{180b}'..='\u{180f}'
+            | '\u{200b}'..='\u{200d}'
+            | '\u{2060}'..='\u{2065}'
+            | '\u{3164}'
+            | '\u{fe00}'..='\u{fe0f}'
+            | '\u{feff}'
+            | '\u{ffa0}'
+            | '\u{e0000}'..='\u{e0fff}'
+    )
+}
+
 /// Turns a name from another device into one short line.
 pub fn clean_name(name: &str) -> String {
     let cleaned: String = name
@@ -65,6 +94,15 @@ mod tests {
     #[test]
     fn keeps_normal_names() {
         assert_eq!(clean_name("Ponsel Bu Ani 📱"), "Ponsel Bu Ani 📱");
+    }
+
+    #[test]
+    fn compares_only_what_people_see() {
+        let name = visible_name("Mom's phone");
+
+        assert_eq!(visible_name("Mom\u{200b}'s phone\u{feff}"), name);
+        assert_eq!(visible_name("MOM'S  Phone"), name);
+        assert_ne!(visible_name("Mom's phone 2"), name);
     }
 
     #[test]

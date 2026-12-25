@@ -2,7 +2,7 @@
 
 use std::io::{self, Write};
 
-use ferrydrop_core::{Device, Offer, Transfer, TransferState, Trust};
+use ferrydrop_core::{Device, Offer, Sender, Transfer, TransferState, Trust};
 use indicatif::{HumanBytes, HumanDuration, ProgressBar, ProgressStyle};
 use serde::Serialize;
 
@@ -45,17 +45,22 @@ pub fn device(device: &Device) -> String {
     }
 }
 
+/// Warns about a device that uses the name of a trusted one.
+pub fn warning(sender: &Sender, trust: Trust) -> Option<String> {
+    (trust == Trust::Changed).then(|| {
+        format!(
+            "Warning: this is not the {} that you trust. The app was installed again on that device, or \
+             somebody pretends to be it.",
+            sender.name
+        )
+    })
+}
+
 /// What another device wants to send.
 pub fn offer(offer: &Offer) -> String {
     let count = offer.files.len();
     let mut lines = Vec::new();
-    if offer.trust == Trust::Changed {
-        lines.push(format!(
-            "Warning: this is not the {} that you trust. The app was installed again on that device, or \
-             somebody pretends to be it.",
-            offer.sender.name
-        ));
-    }
+    lines.extend(warning(&offer.sender, offer.trust));
     lines.push(format!(
         "{} wants to send {} ({}):",
         offer.sender.name,

@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::{Device, Offer, Sender, Transfer};
+use crate::{Device, Offer, Sender, Transfer, Trust};
 
 /// Something that happened while sharing.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -27,6 +27,8 @@ pub enum Event {
     Message {
         /// Who sent it.
         sender: Sender,
+        /// Whether the user trusts the sender.
+        trust: Trust,
         /// The text. It can hold anything, so clean it before showing it in a terminal.
         text: String,
     },

@@ -1,7 +1,6 @@
 //! Answers the requests of browsers.
 
 use std::{
-    net::SocketAddr,
     sync::Arc,
     time::{Duration, SystemTime},
 };
@@ -30,7 +29,9 @@ use serde::Deserialize;
 use tokio::{fs::File, io::AsyncReadExt};
 use tokio_util::io::ReaderStream;
 
-use crate::{page, sharing::Share, texts::Texts, transfer::BrowserTransfer};
+use crate::{
+    listener::BrowserAddress, page, sharing::Share, texts::Texts, transfer::BrowserTransfer,
+};
 
 const COOKIE_NAME: &str = "ferrydrop";
 
@@ -43,14 +44,17 @@ const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; c
 
 const READ_BUFFER: usize = 256 * 1024;
 
+/// A browser that sends nothing for this long is gone.
+const STALLED_AFTER: Duration = Duration::from_secs(60);
+
 type App = State<Arc<Share>>;
 
 /// The connection of the browser. It holds the address of the other device.
-type Browser = ConnectInfo<SocketAddr>;
+type Browser = ConnectInfo<BrowserAddress>;
 
 pub(crate) fn routes(
     share: Arc<Share>,
-) -> axum::extract::connect_info::IntoMakeServiceWithConnectInfo<Router, SocketAddr> {
+) -> axum::extract::connect_info::IntoMakeServiceWithConnectInfo<Router, BrowserAddress> {
     let base = &share.base;
     let files = Router::new()
         .route(base, get(show_page))
@@ -180,7 +184,7 @@ async fn download(
         }
     };
 
-    let mut transfer = BrowserTransfer::new(&share, permit, Direction::Send, browser.ip(), size);
+    let mut transfer = BrowserTransfer::new(&share, permit, Direction::Send, browser.0, size);
     if size == 0 {
         transfer.done(None);
     }
@@ -227,12 +231,18 @@ async fn upload(
     let Ok(permit) = Arc::clone(&share.transfers).try_acquire_owned() else {
         return busy(texts);
     };
-    let mut transfer = BrowserTransfer::new(&share, permit, Direction::Receive, browser.ip(), size);
-    if let Err(error) = share.store.check_space(size) {
+    let mut transfer = BrowserTransfer::new(&share, permit, Direction::Receive, browser.0, size);
+    if let Err(error) = transfer.reserve_space(size) {
         transfer.failed(Problem::from(&error));
         return (StatusCode::INSUFFICIENT_STORAGE, texts.disk_full).into_response();
     }
 
+    // The page only sends single files. Without this check, others could choose a folder.
+    let name = name
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or_default()
+        .to_owned();
     let info = FileInfo {
         name,
         size,
@@ -243,7 +253,10 @@ async fn upload(
     let saved = async {
         let mut output = IncomingFile::create(&share.store, info).await?;
         let mut content = body.into_data_stream();
-        while let Some(chunk) = content.next().await {
+        while let Some(chunk) = tokio::time::timeout(STALLED_AFTER, content.next())
+            .await
+            .map_err(|_| IncomingError::TooShort)?
+        {
             let chunk = chunk.map_err(|_| IncomingError::TooShort)?;
             output.write(&chunk).await?;
             transfer.add_bytes(chunk.len());
