@@ -7,11 +7,15 @@ use ferrydrop_core::{
     settings::SettingsError, text::clean_name,
 };
 use ferrydrop_localsend::{Node, NodeConfig, NodeError};
+use ferrydrop_web::{Link, Sharing, SharingConfig, SharingError};
 use serde::Serialize;
-use tokio::sync::{RwLock, RwLockReadGuard, mpsc};
+use tokio::sync::{Mutex, RwLock, RwLockReadGuard, mpsc};
 
 /// Lower ports are reserved for system services.
 const FIRST_FREE_PORT: u16 = 1024;
+
+/// The port of the page for browsers. A fixed port is easier to allow in a firewall.
+const BROWSER_PORT: u16 = 53318;
 
 /// Why something did not work. The text is shown to the user.
 #[derive(Debug, thiserror::Error)]
@@ -30,6 +34,8 @@ pub enum ServiceError {
     Settings(#[from] SettingsError),
     #[error("{0}")]
     Node(#[from] NodeError),
+    #[error("{0}")]
+    Sharing(#[from] SharingError),
 }
 
 /// What the window needs to know when it opens.
@@ -46,6 +52,7 @@ pub struct Overview {
 #[derive(Default)]
 pub struct Service {
     online: RwLock<Option<Online>>,
+    sharing: Mutex<Option<Sharing>>,
 }
 
 /// The parts that exist while this device is online.
@@ -93,6 +100,36 @@ impl Service {
     pub async fn online(&self) -> Result<RwLockReadGuard<'_, Online>, ServiceError> {
         RwLockReadGuard::try_map(self.online.read().await, Option::as_ref)
             .map_err(|_| ServiceError::NotReady)
+    }
+
+    /// Opens a page for devices that only have a browser. It replaces the previous page.
+    pub async fn start_sharing(
+        &self,
+        files: Vec<PathBuf>,
+        pin: Option<String>,
+    ) -> Result<Vec<Link>, ServiceError> {
+        let online = self.online().await?;
+        let mut sharing = self.sharing.lock().await;
+        if let Some(previous) = sharing.take() {
+            previous.stop().await;
+        }
+
+        let config = SharingConfig {
+            name: online.settings.device_name.clone(),
+            files,
+            store: FileStore::new(&online.settings.download_dir),
+            pin,
+            port: BROWSER_PORT,
+        };
+        let started = Sharing::start(config, online.events.clone()).await?;
+        Ok(sharing.insert(started).links().to_vec())
+    }
+
+    /// Closes the page for browsers.
+    pub async fn stop_sharing(&self) {
+        if let Some(sharing) = self.sharing.lock().await.take() {
+            sharing.stop().await;
+        }
     }
 
     /// Saves the settings and goes online again with them.

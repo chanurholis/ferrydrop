@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, TauriEvent } from "@tauri-apps/api/event";
 
-import type { CoreEvent, Device, Overview, Settings } from "./types";
+import type { CoreEvent, Device, Link, Overview, Settings } from "./types";
 
 export const load = () => invoke<Overview>("load");
 export const search = () => invoke<void>("search");
@@ -15,6 +15,9 @@ export const sendText = (deviceId: string, text: string, pin: string | null) =>
 export const answer = (offerId: string, accept: boolean) =>
   invoke<boolean>("answer", { offerId, accept });
 export const cancel = (transferId: string) => invoke<boolean>("cancel", { transferId });
+export const startSharing = (paths: string[], pin: string | null) =>
+  invoke<Link[]>("start_sharing", { paths, pin });
+export const stopSharing = () => invoke<void>("stop_sharing");
 export const saveSettings = (settings: Settings) => invoke<Overview>("save_settings", { settings });
 export const showFile = (path: string) => invoke<void>("show_file", { path });
 export const openLink = (url: string) => invoke<void>("open_link", { url });

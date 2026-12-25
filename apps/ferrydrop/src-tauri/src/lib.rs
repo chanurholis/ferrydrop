@@ -42,6 +42,8 @@ pub fn run() -> ExitCode {
             commands::send_text,
             commands::answer,
             commands::cancel,
+            commands::start_sharing,
+            commands::stop_sharing,
             commands::save_settings,
             commands::show_file,
             commands::open_link,

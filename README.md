@@ -24,6 +24,9 @@ network.
 
 - **Send:** drop files on the window or write a text, then select a device.
 - **Receive:** keep the app open. It asks before it saves files.
+- **Share without an app:** select **Show QR code**, then scan the code with the other device. Its browser
+  can download your files and send files back. The connection is not encrypted, so use this only in a
+  network that you trust.
 
 ## Use the command line
 

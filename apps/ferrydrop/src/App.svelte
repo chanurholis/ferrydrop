@@ -10,6 +10,7 @@
   import OfferDialog from "./lib/OfferDialog.svelte";
   import { Session } from "./lib/session.svelte";
   import SettingsDialog from "./lib/SettingsDialog.svelte";
+  import SharingPanel from "./lib/SharingPanel.svelte";
   import type { CoreEvent, Device } from "./lib/types";
 
   const session = new Session();
@@ -73,6 +74,14 @@
       if (session.hasArrived(id)) {
         draft.arrived(id);
       }
+    }
+  }
+
+  async function startSharing(pin: string): Promise<void> {
+    const files = draft.kind === "files" ? draft.files : [];
+    const links = await run(() => api.startSharing(files, pin.trim() || null));
+    if (links) {
+      session.sharingStarted(links);
     }
   }
 
@@ -150,6 +159,12 @@
       {send}
       search={() => run(api.search)}
       add={(address) => run(() => api.addDevice(address))}
+    />
+    <SharingPanel
+      links={session.links}
+      end={session.sharingEnd}
+      start={startSharing}
+      stop={() => run(api.stopSharing)}
     />
   </div>
   <ActivityList

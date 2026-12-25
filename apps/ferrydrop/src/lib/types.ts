@@ -50,7 +50,17 @@ export type CoreEvent =
   | { event: "offer"; offer: Offer }
   | { event: "offer_withdrawn"; id: string }
   | { event: "message"; sender: Sender; text: string }
-  | { event: "transfer"; transfer: Transfer };
+  | { event: "transfer"; transfer: Transfer }
+  | { event: "sharing_ended"; reason: SharingEnd };
+
+export type SharingEnd = "stopped" | "unused" | "wrong_pin";
+
+/** A link to the page for browsers. */
+export interface Link {
+  url: string;
+  /** An image in the SVG format. */
+  qr_code: string;
+}
 
 export interface Settings {
   device_name: string;

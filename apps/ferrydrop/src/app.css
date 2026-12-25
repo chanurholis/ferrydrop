@@ -211,6 +211,20 @@ textarea {
   max-width: 10rem;
 }
 
+.link {
+  font-family: ui-monospace, monospace;
+  font-size: 0.87rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Cameras need dark squares on a light background, also in the dark theme. */
+.qr-code {
+  max-width: 100%;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
 .files {
   max-height: 14rem;
   overflow-y: auto;
@@ -258,6 +272,7 @@ textarea {
 
 details form {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
@@ -316,7 +331,7 @@ dialog {
 }
 
 dialog[open],
-dialog form {
+form {
   display: grid;
   align-content: start;
   gap: 0.9rem;

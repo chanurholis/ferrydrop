@@ -1,4 +1,4 @@
-import type { CoreEvent, Device, Offer, Overview, Transfer } from "./types";
+import type { CoreEvent, Device, Link, Offer, Overview, SharingEnd, Transfer } from "./types";
 
 export type Activity =
   | { kind: "transfer"; id: string; transfer: Transfer }
@@ -14,6 +14,11 @@ export class Session {
   offers = $state<Offer[]>([]);
   /** Transfers and messages, newest first. */
   activity = $state<Activity[]>([]);
+
+  /** The links to the page for browsers, while it is open. */
+  links = $state<Link[]>([]);
+  /** Why the page for browsers was closed the last time. */
+  sharingEnd = $state<SharingEnd | null>(null);
 
   readonly busy = $derived(
     this.activity.some(
@@ -54,6 +59,10 @@ export class Session {
       case "transfer":
         this.#update(event.transfer);
         break;
+      case "sharing_ended":
+        this.links = [];
+        this.sharingEnd = event.reason;
+        break;
     }
   }
 
@@ -62,6 +71,11 @@ export class Session {
       (entry) =>
         entry.kind === "transfer" && entry.id === transfer && entry.transfer.state === "done",
     );
+  }
+
+  sharingStarted(links: Link[]): void {
+    this.links = links;
+    this.sharingEnd = null;
   }
 
   removeOffer(id: string): void {

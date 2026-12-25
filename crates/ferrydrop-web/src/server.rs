@@ -1,0 +1,264 @@
+//! Answers the requests of browsers.
+
+use std::{
+    net::SocketAddr,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
+
+use axum::{
+    Form, Router,
+    body::Body,
+    extract::{ConnectInfo, Path, Request, State},
+    http::{
+        HeaderMap, HeaderName, HeaderValue, StatusCode,
+        header::{
+            CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_SECURITY_POLICY,
+            CONTENT_TYPE, COOKIE, LOCATION, REFERRER_POLICY, SET_COOKIE, X_CONTENT_TYPE_OPTIONS,
+        },
+    },
+    middleware::{self, Next},
+    response::{Html, IntoResponse, Response},
+    routing::{get, post, put},
+};
+use ferrydrop_core::{Direction, FileInfo, IncomingFile, incoming::IncomingError};
+use futures_util::StreamExt;
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
+use serde::Deserialize;
+use tokio::{fs::File, io::AsyncReadExt};
+use tokio_util::io::ReaderStream;
+
+use crate::{page, sharing::Share, transfer::BrowserTransfer};
+
+const COOKIE_NAME: &str = "ferrydrop";
+
+/// When the uploaded file was last changed, in milliseconds since 1970.
+const MODIFIED: HeaderName = HeaderName::from_static("x-modified");
+
+/// The page only uses its own script and style, and cannot be shown inside another page.
+const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; \
+                      form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+
+const READ_BUFFER: usize = 256 * 1024;
+
+type App = State<Arc<Share>>;
+
+/// The connection of the browser. It holds the address of the other device.
+type Browser = ConnectInfo<SocketAddr>;
+
+pub(crate) fn routes(
+    share: Arc<Share>,
+) -> axum::extract::connect_info::IntoMakeServiceWithConnectInfo<Router, SocketAddr> {
+    let base = &share.base;
+    let files = Router::new()
+        .route(base, get(show_page))
+        .route(&format!("{base}/files/{{index}}"), get(download))
+        .route(&format!("{base}/upload/{{name}}"), put(upload))
+        .route_layer(middleware::from_fn_with_state(
+            Arc::clone(&share),
+            require_pin,
+        ));
+    let open = Router::new()
+        .route(&format!("{base}/pin"), post(enter_pin))
+        .route(&format!("{base}/page.css"), get(style))
+        .route(&format!("{base}/page.js"), get(script));
+
+    files
+        .merge(open)
+        // This also runs for unknown links, so they look the same as a closed page.
+        .layer(middleware::map_response(protect))
+        .with_state(share)
+        .into_make_service_with_connect_info()
+}
+
+async fn protect(mut response: Response) -> Response {
+    let headers = response.headers_mut();
+    for (name, value) in [
+        (CACHE_CONTROL, "no-store"),
+        (CONTENT_SECURITY_POLICY, POLICY),
+        (REFERRER_POLICY, "no-referrer"),
+        (X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    ] {
+        headers.insert(name, HeaderValue::from_static(value));
+    }
+    response
+}
+
+async fn require_pin(
+    State(share): App,
+    headers: HeaderMap,
+    request: Request,
+    next: Next,
+) -> Response {
+    if share.pin.is_some() && !has_session(&headers, &share.session) {
+        return (StatusCode::UNAUTHORIZED, Html(page::pin(&share, false))).into_response();
+    }
+    share.touch();
+    next.run(request).await
+}
+
+fn has_session(headers: &HeaderMap, session: &str) -> bool {
+    headers
+        .get_all(COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(';'))
+        .filter_map(|cookie| cookie.trim().split_once('='))
+        .any(|(name, value)| name == COOKIE_NAME && value == session)
+}
+
+#[derive(Deserialize)]
+struct PinForm {
+    pin: String,
+}
+
+async fn enter_pin(State(share): App, Form(form): Form<PinForm>) -> Response {
+    if !share.check_pin(&form.pin) {
+        return (StatusCode::UNAUTHORIZED, Html(page::pin(&share, true))).into_response();
+    }
+    share.touch();
+    let cookie = format!(
+        "{COOKIE_NAME}={}; Path={}; HttpOnly; SameSite=Strict",
+        share.session, share.base
+    );
+    (
+        StatusCode::SEE_OTHER,
+        [(SET_COOKIE, cookie), (LOCATION, share.base.clone())],
+    )
+        .into_response()
+}
+
+async fn show_page(State(share): App) -> Html<String> {
+    Html(page::files(&share))
+}
+
+async fn style() -> impl IntoResponse {
+    (
+        [(CONTENT_TYPE, "text/css; charset=utf-8")],
+        include_str!("../assets/page.css"),
+    )
+}
+
+async fn script() -> impl IntoResponse {
+    (
+        [(CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../assets/page.js"),
+    )
+}
+
+async fn download(
+    State(share): App,
+    ConnectInfo(browser): Browser,
+    Path(index): Path<usize>,
+) -> Response {
+    let Some(file) = share.files.get(index) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(permit) = Arc::clone(&share.transfers).try_acquire_owned() else {
+        return busy();
+    };
+    let opened = async {
+        let input = File::open(&file.path).await?;
+        // The size can be different from when sharing started.
+        let size = input.metadata().await?.len();
+        std::io::Result::Ok((input, size))
+    };
+    let (input, size) = match opened.await {
+        Ok(opened) => opened,
+        Err(error) => {
+            tracing::warn!("a shared file cannot be read: {error}");
+            return (StatusCode::NOT_FOUND, "This file is no longer available.").into_response();
+        }
+    };
+
+    let mut transfer = BrowserTransfer::new(&share, permit, Direction::Send, browser.ip(), size);
+    if size == 0 {
+        transfer.done(None);
+    }
+    let content = ReaderStream::with_capacity(input.take(size), READ_BUFFER)
+        .inspect(move |chunk| match chunk {
+            Ok(chunk) => transfer.add_bytes(chunk.len()),
+            Err(error) => transfer.failed(format!("cannot read the file: {error}")),
+        })
+        .take_until(share.closed.clone().cancelled_owned());
+
+    let name = utf8_percent_encode(&file.name, NON_ALPHANUMERIC);
+    let headers = [
+        (CONTENT_LENGTH, size.to_string()),
+        (
+            CONTENT_TYPE,
+            mime_guess::from_path(&file.path)
+                .first_or_octet_stream()
+                .to_string(),
+        ),
+        (
+            CONTENT_DISPOSITION,
+            format!("attachment; filename*=UTF-8''{name}"),
+        ),
+    ];
+    (headers, Body::from_stream(content)).into_response()
+}
+
+async fn upload(
+    State(share): App,
+    ConnectInfo(browser): Browser,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response {
+    let Some(size) = number(&headers, &CONTENT_LENGTH) else {
+        return StatusCode::LENGTH_REQUIRED.into_response();
+    };
+    let Ok(permit) = Arc::clone(&share.transfers).try_acquire_owned() else {
+        return busy();
+    };
+    let mut transfer = BrowserTransfer::new(&share, permit, Direction::Receive, browser.ip(), size);
+    if let Err(error) = share.store.check_space(size) {
+        transfer.failed(error.to_string());
+        let answer = "There is not enough space for this file.";
+        return (StatusCode::INSUFFICIENT_STORAGE, answer).into_response();
+    }
+
+    let info = FileInfo {
+        name,
+        size,
+        sha256: None,
+        modified: number(&headers, &MODIFIED)
+            .and_then(|time| SystemTime::UNIX_EPOCH.checked_add(Duration::from_millis(time))),
+    };
+    let saved = async {
+        let mut output = IncomingFile::create(&share.store, info).await?;
+        let mut content = body.into_data_stream();
+        while let Some(chunk) = content.next().await {
+            let chunk = chunk.map_err(|_| IncomingError::TooShort)?;
+            output.write(&chunk).await?;
+            transfer.add_bytes(chunk.len());
+        }
+        output.finish().await
+    };
+    let result = tokio::select! {
+        () = share.closed.cancelled() => return StatusCode::GONE.into_response(),
+        result = saved => result,
+    };
+    match result {
+        Ok(path) => {
+            transfer.done(Some(path));
+            share.touch();
+            StatusCode::CREATED.into_response()
+        }
+        Err(error) => {
+            transfer.failed(error.to_string());
+            let answer = "The file could not be saved.";
+            (StatusCode::INTERNAL_SERVER_ERROR, answer).into_response()
+        }
+    }
+}
+
+fn number(headers: &HeaderMap, name: &HeaderName) -> Option<u64> {
+    headers.get(name)?.to_str().ok()?.parse().ok()
+}
+
+fn busy() -> Response {
+    let answer = "Too many transfers at the same time. Try again in a moment.";
+    (StatusCode::SERVICE_UNAVAILABLE, answer).into_response()
+}

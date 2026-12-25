@@ -19,6 +19,7 @@ tauri-build.workspace = true
 [dependencies]
 ferrydrop-core.workspace = true
 ferrydrop-localsend.workspace = true
+ferrydrop-web.workspace = true
 serde.workspace = true
 tauri.workspace = true
 tauri-plugin-dialog.workspace = true

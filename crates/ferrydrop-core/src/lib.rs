@@ -5,16 +5,20 @@
 pub mod device;
 pub mod event;
 pub mod identity;
+pub mod incoming;
 pub mod settings;
 pub mod storage;
 pub mod text;
+pub mod tracker;
 pub mod transfer;
 
 pub use device::{Device, DeviceKind};
-pub use event::Event;
+pub use event::{Event, SharingEnd};
 pub use identity::Identity;
+pub use incoming::{FileInfo, IncomingFile};
 pub use settings::Settings;
 pub use storage::FileStore;
+pub use tracker::Tracker;
 pub use transfer::{Direction, Offer, OfferedFile, Sender, Transfer, TransferState};
 
 /// The FerryDrop version. All crates and the app share it.

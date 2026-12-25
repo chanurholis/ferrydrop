@@ -5,13 +5,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ferrydrop_core::{Event, Transfer, TransferState};
 use tokio::sync::mpsc;
+
+use crate::{Event, Transfer, TransferState};
 
 /// Reporting every chunk would flood the interface.
 const REPORT_INTERVAL: Duration = Duration::from_millis(100);
 
-pub(crate) struct Tracker {
+/// Counts the progress of one transfer and reports it as events.
+pub struct Tracker {
     transfer: Transfer,
     started: Instant,
     reported: Instant,
@@ -20,7 +22,8 @@ pub(crate) struct Tracker {
 }
 
 impl Tracker {
-    pub(crate) fn new(transfer: Transfer, events: mpsc::UnboundedSender<Event>) -> Self {
+    /// Reports the new transfer.
+    pub fn new(transfer: Transfer, events: mpsc::UnboundedSender<Event>) -> Self {
         let now = Instant::now();
         let mut tracker = Self {
             transfer,
@@ -33,12 +36,13 @@ impl Tracker {
         tracker
     }
 
-    pub(crate) fn transfer(&self) -> &Transfer {
+    /// The transfer as it is now.
+    pub fn transfer(&self) -> &Transfer {
         &self.transfer
     }
 
     /// The receiver accepted this many files, so the transfer begins now.
-    pub(crate) fn start(&mut self, files: usize, bytes: u64) {
+    pub fn start(&mut self, files: usize, bytes: u64) {
         self.started = Instant::now();
         self.active = self.started;
         self.transfer.state = TransferState::Running;
@@ -47,7 +51,8 @@ impl Tracker {
         self.report();
     }
 
-    pub(crate) fn add_bytes(&mut self, count: u64) {
+    /// Counts data that was sent or received.
+    pub fn add_bytes(&mut self, count: u64) {
         self.active = Instant::now();
         self.transfer.bytes_done = self.transfer.bytes_done.saturating_add(count);
         if self.reported.elapsed() >= REPORT_INTERVAL {
@@ -55,7 +60,8 @@ impl Tracker {
         }
     }
 
-    pub(crate) fn file_done(&mut self, saved: Option<PathBuf>) {
+    /// Counts a complete file. `saved` is where a received file was saved.
+    pub fn file_done(&mut self, saved: Option<PathBuf>) {
         self.active = Instant::now();
         self.transfer.files_done += 1;
         self.transfer.saved.extend(saved);
@@ -63,12 +69,13 @@ impl Tracker {
     }
 
     /// Remembers the first problem. The transfer goes on with the next file.
-    pub(crate) fn file_failed(&mut self, error: String) {
+    pub fn file_failed(&mut self, error: String) {
         self.active = Instant::now();
         self.transfer.error.get_or_insert(error);
     }
 
-    pub(crate) fn finish(&mut self, state: TransferState) {
+    /// Reports how the transfer ended.
+    pub fn finish(&mut self, state: TransferState) {
         self.transfer.state = state;
         // A message is delivered without a file transfer, so it was not counted yet.
         if state == TransferState::Done {
@@ -79,7 +86,7 @@ impl Tracker {
     }
 
     /// How long nothing has happened.
-    pub(crate) fn idle(&self) -> Duration {
+    pub fn idle(&self) -> Duration {
         self.active.elapsed()
     }
 
