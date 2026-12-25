@@ -332,6 +332,9 @@ impl Shared {
 
     async fn handle_server_event(&self, event: ServerEventV2) {
         match event {
+            // The search also reaches this device, if it is connected to the network twice.
+            ServerEventV2::Register { info, .. }
+                if self.discovery.is_this_device(&info.fingerprint) => {}
             ServerEventV2::Register { ip, info } => {
                 if let Some(handle) = self.discovery.handle().await {
                     handle.observe_inbound(inbound_device(ip, info)).await;
@@ -574,6 +577,11 @@ mod tests {
             node.add_device(&own).await,
             Err(NodeError::ThisDevice(_))
         ));
+        // The request to itself must not add this device to the list. Other tests run at the same time,
+        // so the list can have other devices.
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let is_own = |device: &Device| node.shared.discovery.is_this_device(&device.id);
+        assert!(!node.devices().iter().any(is_own));
         assert!(matches!(
             node.add_device(&unused).await,
             Err(NodeError::NoAnswer(_))

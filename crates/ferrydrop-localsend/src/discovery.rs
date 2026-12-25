@@ -146,6 +146,10 @@ impl Discovery {
         running.as_ref().map(|running| Arc::clone(&running.handle))
     }
 
+    pub(crate) fn is_this_device(&self, id: &str) -> bool {
+        self.device.fingerprint == id
+    }
+
     /// Tells other devices about this one.
     pub(crate) async fn announce(&self) {
         if let Some(handle) = self.handle().await {
