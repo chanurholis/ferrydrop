@@ -64,11 +64,16 @@ The pull request title uses the same format, because it becomes the commit messa
 Builds and tests run in GitHub Actions, not on your computer. To try a change, push your branch, open a
 draft pull request and download the package from the workflow run.
 
+Draft pull requests are checked on Linux only. Windows and macOS checks start when you mark the pull
+request as ready.
+
 ## Versions and releases
 
 - The project follows [Semantic Versioning](https://semver.org). All crates and the app share one
   version.
 - Before `1.0.0`, a breaking change raises the minor version.
-- Do not edit the version or `CHANGELOG.md` by hand in a feature pull request. The release process
-  updates them.
-- Release tags look like `v0.1.0`.
+- Do not edit the version or `CHANGELOG.md` by hand.
+- After each `feat` or `fix` merge, a workflow opens or updates a release pull request with the next
+  version and the changelog.
+- To release, merge that pull request. The workflow then creates a tag such as `v0.1.0` and a GitHub
+  release.
