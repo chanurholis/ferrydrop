@@ -1,5 +1,10 @@
 //! Runs the real program: one process receives and another one sends.
 
+#![allow(
+    clippy::unwrap_used,
+    reason = "a test should stop at the first problem"
+)]
+
 use std::{
     fs,
     io::{BufRead, BufReader},
