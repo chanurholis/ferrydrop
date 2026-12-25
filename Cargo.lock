@@ -1292,7 +1292,7 @@ dependencies = [
 
 [[package]]
 name = "ferrydrop-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ferrydrop-core",
  "ferrydrop-localsend",
@@ -1314,7 +1314,7 @@ dependencies = [
 
 [[package]]
 name = "ferrydrop-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1328,7 +1328,7 @@ dependencies = [
 
 [[package]]
 name = "ferrydrop-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "directories",
  "fs4",
@@ -1348,7 +1348,7 @@ dependencies = [
 
 [[package]]
 name = "ferrydrop-localsend"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "bytes",
@@ -1367,7 +1367,7 @@ dependencies = [
 
 [[package]]
 name = "ferrydrop-web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "ferrydrop-core",

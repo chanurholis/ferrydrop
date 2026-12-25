@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.0](https://github.com/chanurholis/ferrydrop/compare/v0.1.0...v0.2.0) (2026-12-25)
+
+
+### Features
+
+* **app:** add the desktop app ([#35](https://github.com/chanurholis/ferrydrop/issues/35)) ([1b9b0b4](https://github.com/chanurholis/ferrydrop/commit/1b9b0b419bf8cbd296250c2a648a857274ed4f7b))
+* **app:** add tray icon, notifications and thunar menu ([#40](https://github.com/chanurholis/ferrydrop/issues/40)) ([dd89785](https://github.com/chanurholis/ferrydrop/commit/dd89785e96b3e8a012529eb71b0af22e78e8e809))
+* **app:** add trusted devices, folders and a hidden mode ([#41](https://github.com/chanurholis/ferrydrop/issues/41)) ([ce16eb0](https://github.com/chanurholis/ferrydrop/commit/ce16eb0f77e465aec9d110f7e11b4a92e1fa79e7))
+* **web:** add browser sharing with a qr code ([#37](https://github.com/chanurholis/ferrydrop/issues/37)) ([40aa98c](https://github.com/chanurholis/ferrydrop/commit/40aa98cb788a8db6bd1673411d324e4dd4b2a5a0))
+
 ## 0.1.0 (2026-12-25)
 
 
