@@ -1,0 +1,43 @@
+# FerryDrop
+
+Send files, text and links between Linux, iPhone, Mac, Windows and Android. No cloud and no account.
+
+> **Status: planning.** There is nothing to install yet. See the
+> [product requirements](docs/PRD.md) for the plan.
+
+## How it will work
+
+| Way to share | Other device needs | Works on |
+|---|---|---|
+| App to app | FerryDrop or [LocalSend](https://localsend.org) | Any device on the same network |
+| Browser | Nothing. Scan a QR code | Any device on the same network |
+| Native AirDrop | Nothing. Set AirDrop to "Everyone for 10 Minutes" | Linux with a supported Wi-Fi card |
+
+### About AirDrop on Linux
+
+AirDrop uses a special Wi-Fi link that many Wi-Fi cards cannot join on Linux. If your card is not
+supported, you can use a supported USB adapter, or share through the app or the browser instead. The
+[requirements](docs/PRD.md#3-the-main-technical-limit) explain the details.
+
+## Roadmap
+
+| Version | Goal |
+|---|---|
+| 0.1.0 | Linux command line |
+| 0.2.0 | Linux desktop app and browser sharing |
+| 0.3.0 | Native AirDrop on Linux |
+| 0.4.0 | Windows and macOS |
+| 0.5.0 | Android and iOS |
+| 1.0.0 | Stable release |
+
+## Contributing
+
+Every change starts with an issue. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull
+request.
+
+## License
+
+[MIT](LICENSE)
+
+AirDrop, iPhone and Mac are trademarks of Apple Inc. FerryDrop is an independent project and is not
+connected to Apple.

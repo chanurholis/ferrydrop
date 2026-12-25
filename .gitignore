@@ -1,0 +1,22 @@
+# Rust
+/target/
+
+# Web interface
+node_modules/
+dist/
+
+# Secrets and signing keys
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pem
+*.mobileprovision
+
+# Editors and systems
+.idea/
+.vscode/
+.DS_Store

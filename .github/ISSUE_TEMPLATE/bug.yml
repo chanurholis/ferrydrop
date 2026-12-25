@@ -1,0 +1,35 @@
+name: Bug
+description: Report something that does not work
+labels: ["bug"]
+body:
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FerryDrop version
+    validations:
+      required: true
+  - type: textarea
+    id: devices
+    attributes:
+      label: Devices
+      description: System and version of both devices. For AirDrop on Linux, add the Wi-Fi card.
+    validations:
+      required: true
