@@ -2,10 +2,15 @@
 //!
 //! This crate has no interface code, so the app and the command line can both use it.
 
+pub mod device;
+pub mod event;
 pub mod identity;
 pub mod settings;
 pub mod storage;
+pub mod text;
 
+pub use device::{Device, DeviceKind};
+pub use event::Event;
 pub use identity::Identity;
 pub use settings::Settings;
 pub use storage::FileStore;

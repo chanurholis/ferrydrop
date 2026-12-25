@@ -37,7 +37,8 @@ request.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). FerryDrop includes the Rust core of LocalSend, which uses the
+[Apache-2.0](vendor/localsend/LICENSE) license. See [vendor/README.md](vendor/README.md).
 
 AirDrop, iPhone and Mac are trademarks of Apple Inc. FerryDrop is an independent project and is not
 connected to Apple.

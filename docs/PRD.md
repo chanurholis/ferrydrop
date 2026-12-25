@@ -229,7 +229,8 @@ the PC stays online on its built-in Wi-Fi.
 | App shell | Tauri 2 | One Rust codebase for all five platforms |
 | Interface | TypeScript and Svelte | Small and fast. Holds no transfer logic |
 | Async runtime | Tokio | Standard choice for Rust networking |
-| HTTP and TLS | axum, reqwest, rustls | Widely used, no OpenSSL dependency |
+| LocalSend protocol | The Rust core of LocalSend, copied to `vendor/` | Works with the official apps, and is already tested by them |
+| Browser page | axum | Small and widely used |
 | AirDrop | Owly | MIT-licensed, Rust, active project |
 | License | MIT | Simple and compatible with Owly |
 
@@ -247,13 +248,17 @@ ferrydrop/
 │   └── ferrydrop-cli/        # The `ferrydrop` command
 ├── apps/
 │   └── ferrydrop/            # Tauri app for desktop and mobile
+├── vendor/
+│   └── localsend/            # The Rust core of LocalSend, unchanged
 ├── docs/
 └── .github/
 ```
 
-Each way of sharing implements one shared `Transport` interface in `ferrydrop-core`: discover, send,
-receive and cancel. The app and the command line only use this interface. A new protocol can then be
-added without changing them.
+Every way of sharing reports the same events from `ferrydrop-core`: devices found, files offered,
+progress and results. The app and the command line only react to these events. A new protocol can then
+be added without changing how they work.
+
+Devices that turn encryption off in LocalSend are not shown, because files would be sent in plain text.
 
 ### Platform limits
 

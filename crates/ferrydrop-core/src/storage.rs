@@ -8,6 +8,8 @@ use std::{
 
 use tempfile::TempPath;
 
+use crate::text::is_misleading;
+
 const FALLBACK_NAME: &str = "file";
 
 /// Most file systems allow 255 bytes. The rest leaves room for a number such as " (12)".
@@ -169,7 +171,7 @@ fn safe_name(name: &str) -> String {
         .chars()
         .map(|character| match character {
             '<' | '>' | ':' | '"' | '|' | '?' | '*' => '_',
-            character if character.is_control() => '_',
+            character if is_misleading(character) => '_',
             character => character,
         })
         .collect();
@@ -271,6 +273,7 @@ mod tests {
             (".hidden", ".hidden"),
             ("a:b?.txt", "a_b_.txt"),
             ("line\nbreak", "line_break"),
+            ("photo\u{202e}gpj.exe", "photo_gpj.exe"),
             ("trailing. ", "trailing"),
             ("con.txt", "_con.txt"),
             ("NUL", "_NUL"),
