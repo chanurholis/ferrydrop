@@ -5,7 +5,7 @@ use std::{fs, net::Ipv4Addr, path::PathBuf, time::Duration};
 use ferrydrop_core::{Direction, Event, FileStore, SharingEnd, Transfer, TransferState};
 use reqwest::{
     Body, Client, StatusCode,
-    header::{CONTENT_DISPOSITION, CONTENT_SECURITY_POLICY, COOKIE, SET_COOKIE},
+    header::{ACCEPT_LANGUAGE, CONTENT_DISPOSITION, CONTENT_SECURITY_POLICY, COOKIE, SET_COOKIE},
     redirect::Policy,
 };
 use tokio::sync::mpsc;
@@ -120,7 +120,13 @@ async fn a_browser_can_download_shared_files() {
         .unwrap()
         .to_owned();
     let content = file.text().await.unwrap();
+    let request = setup.browser.get(setup.url(""));
+    let translated = request.header(ACCEPT_LANGUAGE, "id-ID,id;q=0.9");
+    let translated = translated.send().await.unwrap().text().await.unwrap();
 
+    assert!(page.contains(r#"<html lang="en">"#));
+    assert!(translated.contains(r#"<html lang="id">"#));
+    assert!(translated.contains("Kirim ke Desk"));
     assert!(page.contains("résumé &amp; co.pdf"));
     assert!(page.contains("Desk &lt;1&gt;"));
     assert_eq!(

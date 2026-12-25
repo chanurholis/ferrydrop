@@ -82,7 +82,10 @@ pub fn files(count: usize) -> String {
 
 /// Why a transfer did not work.
 pub fn problem(transfer: &Transfer) -> &str {
-    transfer.error.as_deref().unwrap_or("unknown problem")
+    transfer
+        .error
+        .as_ref()
+        .map_or("unknown problem", |problem| &problem.message)
 }
 
 /// The progress of one transfer. It is only shown when a person is watching.

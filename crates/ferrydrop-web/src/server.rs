@@ -21,14 +21,16 @@ use axum::{
     response::{Html, IntoResponse, Response},
     routing::{get, post, put},
 };
-use ferrydrop_core::{Direction, FileInfo, IncomingFile, incoming::IncomingError};
+use ferrydrop_core::{
+    Direction, FileInfo, IncomingFile, Problem, ProblemKind, incoming::IncomingError,
+};
 use futures_util::StreamExt;
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use tokio::{fs::File, io::AsyncReadExt};
 use tokio_util::io::ReaderStream;
 
-use crate::{page, sharing::Share, transfer::BrowserTransfer};
+use crate::{page, sharing::Share, texts::Texts, transfer::BrowserTransfer};
 
 const COOKIE_NAME: &str = "ferrydrop";
 
@@ -91,7 +93,7 @@ async fn require_pin(
     next: Next,
 ) -> Response {
     if share.pin.is_some() && !has_session(&headers, &share.session) {
-        return (StatusCode::UNAUTHORIZED, Html(page::pin(&share, false))).into_response();
+        return ask_for_pin(&share, &headers, false);
     }
     share.touch();
     next.run(request).await
@@ -107,14 +109,19 @@ fn has_session(headers: &HeaderMap, session: &str) -> bool {
         .any(|(name, value)| name == COOKIE_NAME && value == session)
 }
 
+fn ask_for_pin(share: &Share, headers: &HeaderMap, wrong: bool) -> Response {
+    let page = page::pin(share, Texts::for_browser(headers), wrong);
+    (StatusCode::UNAUTHORIZED, Html(page)).into_response()
+}
+
 #[derive(Deserialize)]
 struct PinForm {
     pin: String,
 }
 
-async fn enter_pin(State(share): App, Form(form): Form<PinForm>) -> Response {
+async fn enter_pin(State(share): App, headers: HeaderMap, Form(form): Form<PinForm>) -> Response {
     if !share.check_pin(&form.pin) {
-        return (StatusCode::UNAUTHORIZED, Html(page::pin(&share, true))).into_response();
+        return ask_for_pin(&share, &headers, true);
     }
     share.touch();
     let cookie = format!(
@@ -128,8 +135,8 @@ async fn enter_pin(State(share): App, Form(form): Form<PinForm>) -> Response {
         .into_response()
 }
 
-async fn show_page(State(share): App) -> Html<String> {
-    Html(page::files(&share))
+async fn show_page(State(share): App, headers: HeaderMap) -> Html<String> {
+    Html(page::files(&share, Texts::for_browser(&headers)))
 }
 
 async fn style() -> impl IntoResponse {
@@ -150,12 +157,14 @@ async fn download(
     State(share): App,
     ConnectInfo(browser): Browser,
     Path(index): Path<usize>,
+    headers: HeaderMap,
 ) -> Response {
+    let texts = Texts::for_browser(&headers);
     let Some(file) = share.files.get(index) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let Ok(permit) = Arc::clone(&share.transfers).try_acquire_owned() else {
-        return busy();
+        return busy(texts);
     };
     let opened = async {
         let input = File::open(&file.path).await?;
@@ -167,7 +176,7 @@ async fn download(
         Ok(opened) => opened,
         Err(error) => {
             tracing::warn!("a shared file cannot be read: {error}");
-            return (StatusCode::NOT_FOUND, "This file is no longer available.").into_response();
+            return (StatusCode::NOT_FOUND, texts.file_is_gone).into_response();
         }
     };
 
@@ -178,7 +187,10 @@ async fn download(
     let content = ReaderStream::with_capacity(input.take(size), READ_BUFFER)
         .inspect(move |chunk| match chunk {
             Ok(chunk) => transfer.add_bytes(chunk.len()),
-            Err(error) => transfer.failed(format!("cannot read the file: {error}")),
+            Err(error) => {
+                let message = format!("cannot read the file: {error}");
+                transfer.failed(Problem::new(ProblemKind::CannotRead, error, message));
+            }
         })
         .take_until(share.closed.clone().cancelled_owned());
 
@@ -208,17 +220,17 @@ async fn upload(
     headers: HeaderMap,
     body: Body,
 ) -> Response {
+    let texts = Texts::for_browser(&headers);
     let Some(size) = number(&headers, &CONTENT_LENGTH) else {
         return StatusCode::LENGTH_REQUIRED.into_response();
     };
     let Ok(permit) = Arc::clone(&share.transfers).try_acquire_owned() else {
-        return busy();
+        return busy(texts);
     };
     let mut transfer = BrowserTransfer::new(&share, permit, Direction::Receive, browser.ip(), size);
     if let Err(error) = share.store.check_space(size) {
-        transfer.failed(error.to_string());
-        let answer = "There is not enough space for this file.";
-        return (StatusCode::INSUFFICIENT_STORAGE, answer).into_response();
+        transfer.failed(Problem::from(&error));
+        return (StatusCode::INSUFFICIENT_STORAGE, texts.disk_full).into_response();
     }
 
     let info = FileInfo {
@@ -249,9 +261,8 @@ async fn upload(
             StatusCode::CREATED.into_response()
         }
         Err(error) => {
-            transfer.failed(error.to_string());
-            let answer = "The file could not be saved.";
-            (StatusCode::INTERNAL_SERVER_ERROR, answer).into_response()
+            transfer.failed(Problem::from(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, texts.not_saved).into_response()
         }
     }
 }
@@ -260,7 +271,6 @@ fn number(headers: &HeaderMap, name: &HeaderName) -> Option<u64> {
     headers.get(name)?.to_str().ok()?.parse().ok()
 }
 
-fn busy() -> Response {
-    let answer = "Too many transfers at the same time. Try again in a moment.";
-    (StatusCode::SERVICE_UNAVAILABLE, answer).into_response()
+fn busy(texts: &Texts) -> Response {
+    (StatusCode::SERVICE_UNAVAILABLE, texts.busy).into_response()
 }

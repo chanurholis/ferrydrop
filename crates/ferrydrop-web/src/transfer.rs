@@ -2,7 +2,7 @@
 
 use std::{net::IpAddr, path::PathBuf};
 
-use ferrydrop_core::{Direction, Tracker, Transfer, TransferState};
+use ferrydrop_core::{Direction, Problem, Tracker, Transfer, TransferState};
 use tokio::sync::OwnedSemaphorePermit;
 use uuid::Uuid;
 
@@ -65,7 +65,7 @@ impl BrowserTransfer {
         }
     }
 
-    pub(crate) fn failed(&mut self, error: String) {
+    pub(crate) fn failed(&mut self, error: Problem) {
         if !self.ended {
             self.ended = true;
             self.tracker.file_failed(error);

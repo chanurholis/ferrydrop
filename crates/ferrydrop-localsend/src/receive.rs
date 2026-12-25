@@ -9,9 +9,9 @@ use std::{
 
 use bytes::Bytes;
 use ferrydrop_core::{
-    Direction, Event, FileInfo, FileStore, Identity, IncomingFile, Offer, OfferedFile, Sender,
-    Tracker, Transfer, TransferState, Trust, TrustStore, incoming::IncomingError,
-    storage::safe_path, text::clean_name,
+    Direction, Event, FileInfo, FileStore, Identity, IncomingFile, Offer, OfferedFile, Problem,
+    ProblemKind, Sender, Tracker, Transfer, TransferState, Trust, TrustStore,
+    incoming::IncomingError, storage::safe_path, text::clean_name,
 };
 use localsend::{
     http::{
@@ -320,9 +320,7 @@ impl Receiving {
                 .filter(|(_, session)| session.tracker.idle() > STALLED_AFTER)
                 .map(|(id, session)| {
                     session.stalled = true;
-                    session
-                        .tracker
-                        .file_failed("the other device stopped answering".to_owned());
+                    session.tracker.file_failed(Problem::silent());
                     id.clone()
                 })
                 .collect()
@@ -341,13 +339,14 @@ impl Receiving {
         }
     }
 
-    fn check(&self, files: &HashMap<String, FileDto>, total_bytes: u64) -> Result<(), String> {
+    fn check(&self, files: &HashMap<String, FileDto>, total_bytes: u64) -> Result<(), Problem> {
         if files.len() > MAX_FILES {
-            return Err(format!("more than {MAX_FILES} files were offered at once"));
+            let message = format!("more than {MAX_FILES} files were offered at once");
+            return Err(Problem::new(ProblemKind::TooManyFiles, MAX_FILES, message));
         }
         self.store
             .check_space(total_bytes)
-            .map_err(|error| error.to_string())
+            .map_err(|error| Problem::from(&error))
     }
 
     async fn tell_sender(&self, id: &str, (sender, port, protocol): (Sender, u16, ProtocolType)) {
@@ -432,7 +431,7 @@ async fn receive_file(
     target: oneshot::Sender<FileUploadTarget>,
     cancel: &CancellationToken,
     on_bytes: impl Fn(u64),
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, Problem> {
     let (chunk_sender, chunks) = mpsc::channel(CHUNKS_IN_MEMORY);
     let (result_sender, result_rx) = oneshot::channel();
     let accepted = target.send(FileUploadTarget::Stream {
@@ -440,15 +439,23 @@ async fn receive_file(
         result_rx,
     });
     if accepted.is_err() {
-        return Err("the sender disconnected".to_owned());
+        let message = "the sender disconnected";
+        return Err(Problem::new(ProblemKind::Incomplete, "", message));
     }
 
     let result = tokio::select! {
-        () = cancel.cancelled() => Err("the transfer was cancelled".to_owned()),
-        result = write(store, file, chunks, on_bytes) => result.map_err(|error| error.to_string()),
+        () = cancel.cancelled() => {
+            let message = "the transfer was cancelled";
+            Err(Problem::new(ProblemKind::Cancelled, "", message))
+        }
+        result = write(store, file, chunks, on_bytes) => {
+            result.map_err(|error| Problem::from(&error))
+        }
     };
-    // The answer to the sender. It does not matter if the sender is gone.
-    let _ = result_sender.send(result.as_ref().map(|_| ()).map_err(Clone::clone));
+    // The sender does not need to know the reason, which can contain the name of a folder. It does
+    // not matter if the sender is gone.
+    let answer = result.as_ref().map(|_| ());
+    let _ = result_sender.send(answer.map_err(|_| "the file was not saved".to_owned()));
     result
 }
 
@@ -709,7 +716,11 @@ mod tests {
         assert!(too_long.is_err());
         assert!(too_short.is_err());
         assert_eq!(transfer.state, TransferState::Failed);
-        assert!(transfer.error.is_some());
+        let kind = transfer.error.unwrap().kind;
+        assert!(matches!(
+            kind,
+            ProblemKind::TooLong | ProblemKind::Incomplete
+        ));
         assert_eq!(files_in(&setup.inbox()), 0);
         setup.node.stop().await;
     }

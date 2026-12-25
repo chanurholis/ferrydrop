@@ -7,6 +7,7 @@
 mod page;
 mod server;
 mod sharing;
+mod texts;
 mod transfer;
 
 #[cfg(test)]

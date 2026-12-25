@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "./i18n";
+  import { t } from "./i18n.svelte";
   import type { Device, DeviceKind, TrustedDevice } from "./types";
 
   interface Props {

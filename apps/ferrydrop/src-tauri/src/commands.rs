@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use ferrydrop_core::{Device, Settings, TrustedDevice, settings};
+use ferrydrop_core::{Device, Problem, ProblemKind, Settings, TrustedDevice, settings};
 use ferrydrop_localsend::Content;
 use ferrydrop_web::Link;
 use serde::{Serialize, Serializer};
@@ -11,6 +11,8 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::oneshot;
 
+#[cfg(desktop)]
+use crate::desktop;
 #[cfg(mobile)]
 use crate::phone::Phone;
 use crate::{
@@ -21,7 +23,7 @@ use crate::{
 
 type Result<T> = std::result::Result<T, CommandError>;
 
-/// Why a command did not work. The window gets it as a text.
+/// Why a command did not work. The window gets it as a [`Problem`].
 #[derive(Debug, thiserror::Error)]
 pub enum CommandError {
     #[error("{0}")]
@@ -48,13 +50,32 @@ pub enum CommandError {
 
 impl Serialize for CommandError {
     fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
-        serializer.collect_str(self)
+        Problem::from(self).serialize(serializer)
+    }
+}
+
+impl From<&CommandError> for Problem {
+    fn from(error: &CommandError) -> Self {
+        match error {
+            CommandError::Service(error) => error.into(),
+            CommandError::NotAWebLink => Self::new(ProblemKind::NotAWebLink, "", error),
+            #[cfg(mobile)]
+            CommandError::NoNetworkPermission => {
+                Self::new(ProblemKind::NoNetworkPermission, "", error)
+            }
+            CommandError::Open(reason) => Self::new(ProblemKind::CannotOpen, reason, error),
+            error => Self::other(error),
+        }
     }
 }
 
 /// Goes online. The window calls this when it is ready for events.
 #[tauri::command]
-pub async fn load(app: AppHandle, service: State<'_, Service>) -> Result<Overview> {
+pub async fn load(
+    app: AppHandle,
+    language: String,
+    service: State<'_, Service>,
+) -> Result<Overview> {
     let config_dir = match settings::default_config_dir() {
         Some(dir) => dir,
         None => app
@@ -62,10 +83,16 @@ pub async fn load(app: AppHandle, service: State<'_, Service>) -> Result<Overvie
             .app_config_dir()
             .map_err(CommandError::NoConfigDir)?,
     };
-    let system = system_settings(&app).await?;
+    let system = SystemSettings {
+        language,
+        ..system_settings(&app).await?
+    };
+    let events = app.clone();
     let overview = service
-        .start(&config_dir, system, move |event| forward(&app, &event))
+        .start(&config_dir, system, move |event| forward(&events, &event))
         .await?;
+    #[cfg(desktop)]
+    desktop::translate_tray(&app);
     Ok(overview)
 }
 
@@ -87,6 +114,7 @@ async fn system_settings(app: &AppHandle) -> Result<SystemSettings> {
     Ok(SystemSettings {
         device_name: Some(details.device_name),
         download_dir: Some(details.download_dir),
+        ..SystemSettings::default()
     })
 }
 
@@ -270,8 +298,17 @@ pub async fn open_share_sheet() -> Result<()> {
 
 /// Saves the settings and uses them right away.
 #[tauri::command]
-pub async fn save_settings(settings: Settings, service: State<'_, Service>) -> Result<Overview> {
-    Ok(service.change_settings(settings).await?)
+pub async fn save_settings(
+    app: AppHandle,
+    settings: Settings,
+    service: State<'_, Service>,
+) -> Result<Overview> {
+    let overview = service.change_settings(settings).await?;
+    #[cfg(desktop)]
+    desktop::translate_tray(&app);
+    #[cfg(mobile)]
+    let _ = app;
+    Ok(overview)
 }
 
 /// Shows the folder with received files.

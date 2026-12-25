@@ -73,6 +73,8 @@ network.
   certificate, not only its name, and warns you when another device uses the same name.
 - **AirDrop on a Mac:** select **Share with AirDrop and other apps** to open the share sheet of macOS.
 - **Hide:** turn off the switch at the top. Other devices cannot find you or send files to you.
+- **Language:** FerryDrop speaks English and Indonesian. It uses the language of your system, and you can
+  choose another one in the settings.
 - **From the file manager:** right-click files in Thunar or Windows Explorer and select **Send to >
   FerryDrop**.
 - **Share without an app:** select **Show QR code**, then scan the code with the other device. Its browser

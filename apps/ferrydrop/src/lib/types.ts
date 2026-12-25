@@ -51,8 +51,53 @@ export interface Transfer {
   bytes_done: number;
   bytes_per_second: number;
   saved: string[];
-  error: string | null;
+  error: Problem | null;
 }
+
+/** Why something did not work. */
+export interface Problem {
+  kind: ProblemKind;
+  /** What it is about, such as the name of a file. Often empty. */
+  detail: string;
+  /** The explanation in English. */
+  message: string;
+}
+
+export type ProblemKind =
+  | "bad_answer"
+  | "bad_identity"
+  | "bad_settings"
+  | "busy"
+  | "cancelled"
+  | "cannot_open"
+  | "cannot_read"
+  | "cannot_save"
+  | "connection_failed"
+  | "damaged"
+  | "device_gone"
+  | "disk_full"
+  | "hidden"
+  | "incomplete"
+  | "invalid_address"
+  | "invalid_port"
+  | "name_missing"
+  | "no_answer"
+  | "no_network"
+  | "no_network_permission"
+  | "not_a_folder"
+  | "not_a_web_link"
+  | "not_ready"
+  | "nothing_to_send"
+  | "other"
+  | "pin_needed"
+  | "port_unavailable"
+  | "silent"
+  | "this_device"
+  | "too_long"
+  | "too_many_attempts"
+  | "too_many_files"
+  | "unreachable"
+  | "wrong_pin";
 
 export type CoreEvent =
   | { event: "devices"; devices: Device[] }
@@ -77,7 +122,14 @@ export interface Settings {
   port: number;
   keep_running: boolean;
   visible: boolean;
+  language: Language;
 }
+
+/** The choice of the user. */
+export type Language = "system" | "english" | "indonesian";
+
+/** A language that the app is translated to. */
+export type LanguageCode = "en" | "id";
 
 export interface Overview {
   settings: Settings;
@@ -87,6 +139,8 @@ export interface Overview {
   trusted: TrustedDevice[];
   has_share_sheet: boolean;
   is_phone: boolean;
+  /** The language in use. */
+  language: LanguageCode;
 }
 
 /** What another app opened with this one. */

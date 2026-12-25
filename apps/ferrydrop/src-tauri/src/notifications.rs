@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager};
 
 #[cfg(target_os = "linux")]
 use crate::service::{Service, ServiceError};
-use crate::texts::{count_files, text};
+use crate::texts::{count_files, explain, text};
 
 const MAX_BODY_CHARACTERS: usize = 200;
 
@@ -73,8 +73,8 @@ fn result(transfer: &Transfer) -> Option<String> {
     match transfer.state {
         TransferState::Done => Some(text("state.done.receive", &[])),
         TransferState::Failed => {
-            let reason = transfer.error.as_deref().unwrap_or_default();
-            Some(text("state.failed", &[("reason", reason)]))
+            let reason = transfer.error.as_ref().map(explain).unwrap_or_default();
+            Some(text("state.failed", &[("reason", &reason)]))
         }
         _ => None,
     }

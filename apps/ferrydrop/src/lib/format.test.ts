@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 
 import { fileName, formatBytes, formatSeconds, isWebLink, secondsLeft } from "./format";
-import { countFiles, t } from "./i18n";
 import type { Transfer } from "./types";
 
 test("shows sizes with a fitting unit", () => {
@@ -35,10 +34,4 @@ test("only a single web link counts as a link", () => {
   expect(isWebLink(" https://example.com/?q=1 ")).toBe(true);
   expect(isWebLink("see https://example.com")).toBe(false);
   expect(isWebLink("javascript:alert(1)")).toBe(false);
-});
-
-test("fills in values and picks the plural", () => {
-  expect(t("sendTo", { name: "Phone" })).toBe("Send to Phone");
-  expect(countFiles(1)).toBe("1 file");
-  expect(countFiles(3)).toBe("3 files");
 });

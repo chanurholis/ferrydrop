@@ -7,7 +7,7 @@ use std::{
 };
 
 use tauri::{
-    AppHandle, Manager,
+    AppHandle, Manager, Wry,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -60,10 +60,8 @@ pub fn show_window(app: &AppHandle) {
 
 /// Adds the icon to the system tray.
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", text("tray.open", &[]), true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", text("tray.quit", &[]), true, None::<&str>)?;
     let mut tray = TrayIconBuilder::with_id(TRAY_ID)
-        .menu(&Menu::with_items(app, &[&open, &quit])?)
+        .menu(&tray_menu(app)?)
         .tooltip("FerryDrop")
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -87,6 +85,23 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     tray.build(app)?;
     Ok(())
+}
+
+/// Shows the menu of the tray icon in the language in use.
+pub fn translate_tray(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
+    let result = tray_menu(app).and_then(|menu| tray.set_menu(Some(menu)));
+    if let Err(error) = result {
+        tracing::warn!("cannot translate the tray menu: {error}");
+    }
+}
+
+fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let open = MenuItem::with_id(app, "open", text("tray.open", &[]), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", text("tray.quit", &[]), true, None::<&str>)?;
+    Menu::with_items(app, &[&open, &quit])
 }
 
 /// The user closed the window. The app stays in the tray, unless the user does not want that.

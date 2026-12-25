@@ -1,6 +1,7 @@
 "use strict";
 
-const target = document.currentScript.dataset.upload;
+// The texts come from the page, because it knows the language.
+const { upload: target, sent, failed, closed } = document.currentScript.dataset;
 const input = document.getElementById("files");
 const list = document.getElementById("uploads");
 
@@ -37,9 +38,9 @@ function upload(file) {
       progress.value = event.total ? event.loaded / event.total : 1;
     });
     request.addEventListener("load", () => {
-      finish(request.status === 201 ? "Sent" : `Failed: ${request.responseText || request.status}`);
+      finish(request.status === 201 ? sent : `${failed} ${request.responseText || request.status}`);
     });
-    request.addEventListener("error", () => finish("Failed: the connection was closed"));
+    request.addEventListener("error", () => finish(`${failed} ${closed}`));
     request.open("PUT", target + encodeURIComponent(file.name));
     request.setRequestHeader("X-Modified", String(file.lastModified));
     request.send(file);

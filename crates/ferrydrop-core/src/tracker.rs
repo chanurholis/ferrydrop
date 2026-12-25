@@ -7,7 +7,7 @@ use std::{
 
 use tokio::sync::mpsc;
 
-use crate::{Event, Transfer, TransferState};
+use crate::{Event, Problem, Transfer, TransferState};
 
 /// Reporting every chunk would flood the interface.
 const REPORT_INTERVAL: Duration = Duration::from_millis(100);
@@ -69,7 +69,7 @@ impl Tracker {
     }
 
     /// Remembers the first problem. The transfer goes on with the next file.
-    pub fn file_failed(&mut self, error: String) {
+    pub fn file_failed(&mut self, error: Problem) {
         self.active = Instant::now();
         self.transfer.error.get_or_insert(error);
     }

@@ -128,6 +128,7 @@ section {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
   color: inherit;
@@ -169,6 +170,7 @@ button.quiet {
 }
 
 input:not([type="radio"], [type="checkbox"]),
+select,
 textarea {
   width: 100%;
   min-width: 0;
