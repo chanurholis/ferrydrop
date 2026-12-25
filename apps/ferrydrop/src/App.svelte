@@ -53,6 +53,14 @@
     }
   }
 
+  /** Takes the files that a file manager opened with this app. */
+  async function addOpenedFiles(): Promise<void> {
+    const paths = await run(api.takeOpenedFiles);
+    if (paths?.length) {
+      draft.addFiles(paths);
+    }
+  }
+
   async function send(device: Device): Promise<void> {
     if (draft.isEmpty && draft.kind === "files") {
       await addFiles();
@@ -101,6 +109,7 @@
     void (async () => {
       // Listen first, so that nothing is missed.
       keep(await api.onCoreEvent(handle));
+      keep(await api.onOpened(addOpenedFiles));
       keep(
         await api.onDrag({
           over: () => (dragging = true),
@@ -112,6 +121,7 @@
         }),
       );
       await start();
+      await addOpenedFiles();
     })();
 
     return () => {

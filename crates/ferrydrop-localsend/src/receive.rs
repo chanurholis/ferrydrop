@@ -283,6 +283,23 @@ impl Receiving {
         true
     }
 
+    /// Stops everything, so that no partial files stay on the disk.
+    pub(crate) async fn cancel_all(&self, server: &ServerHandle) {
+        let offers: Vec<String> = self.offers.lock().keys().cloned().collect();
+        for id in offers {
+            self.answer(&id, false);
+        }
+
+        let running: Vec<String> = self.sessions.lock().keys().cloned().collect();
+        for id in &running {
+            self.cancel(id, server).await;
+        }
+        // A session is removed when the last of its files was cleaned up.
+        while !self.sessions.lock().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+
     /// Ends transfers whose sender is gone, so that others can send again.
     pub(crate) async fn stop_stalled(&self, server: &ServerHandle) {
         let stalled: Vec<String> = {
@@ -718,6 +735,25 @@ mod tests {
             .await
             .unwrap();
         setup.node.stop().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn going_offline_cancels_everything() {
+        let mut setup = Setup::new().await;
+        let offered = vec![file("a", "a.txt", 5)];
+        setup.offer(offered, true).await.unwrap();
+
+        setup.node.stop().await;
+
+        loop {
+            if let Event::Transfer { transfer } = setup.events.recv().await.unwrap()
+                && transfer.state.is_final()
+            {
+                assert_eq!(transfer.state, TransferState::Cancelled);
+                break;
+            }
+        }
+        assert_eq!(files_in(&setup.dir.path().join("inbox")), 0);
     }
 
     #[test]

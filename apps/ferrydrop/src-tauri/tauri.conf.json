@@ -36,6 +36,13 @@
     "category": "Utility",
     "shortDescription": "Send files, text and links to nearby devices",
     "longDescription": "FerryDrop sends files, text and links to phones and computers on the same network. It works with every device that has the FerryDrop or LocalSend app, without a cloud service or an account.",
-    "licenseFile": "../../../LICENSE"
+    "licenseFile": "../../../LICENSE",
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/Thunar/sendto/ferrydrop.desktop": "linux/ferrydrop-sendto.desktop"
+        }
+      }
+    }
   }
 }

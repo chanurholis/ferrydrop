@@ -56,6 +56,10 @@
       <span>{t("settings.port")}</span>
       <input type="number" bind:value={changed.port} required min="1024" max="65535" />
     </label>
+    <label>
+      <input type="checkbox" bind:checked={changed.keep_running} />
+      {t("settings.keepRunning")}
+    </label>
 
     {#if error}
       <p class="state failed" role="alert">{error}</p>

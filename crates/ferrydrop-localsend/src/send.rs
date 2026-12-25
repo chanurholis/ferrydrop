@@ -283,6 +283,17 @@ impl Sending {
         true
     }
 
+    /// Stops everything and waits until the receivers know.
+    pub(crate) async fn cancel_all(&self) {
+        let running: Vec<String> = self.transfers.lock().keys().cloned().collect();
+        for id in running {
+            self.cancel(&id);
+        }
+        while !self.transfers.lock().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+
     /// The receiver stopped the transfer.
     pub(crate) fn cancelled_by(&self, host: &str, session: &str) {
         let mut transfers = self.transfers.lock();

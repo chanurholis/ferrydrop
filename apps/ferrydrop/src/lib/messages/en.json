@@ -40,6 +40,7 @@
   "settings.busy": "Settings can be changed when all transfers have ended.",
   "settings.choose": "Choose folder",
   "settings.folder": "Save files to",
+  "settings.keepRunning": "Keep receiving when the window is closed",
   "settings.name": "Name of this device",
   "settings.port": "Port",
   "sharing": "Share with a browser",
@@ -67,6 +68,8 @@
   "timeLeft": "{time} left",
   "transfer.receive": "{content} from {name}",
   "transfer.send": "{content} to {name}",
+  "tray.open": "Open FerryDrop",
+  "tray.quit": "Quit",
   "tryAgain": "Try again",
   "visibleAs": "Visible as {name}",
   "whatToSend": "What to send"
