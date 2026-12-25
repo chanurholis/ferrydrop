@@ -3,7 +3,8 @@
 
 Usage: app.py <app program> <ferrydrop program> <folder for screenshots>
 
-It needs an X server, a window manager, D-Bus, xdotool, ImageMagick and the Python bindings of GLib.
+It needs an X server, a window manager, D-Bus, xdotool, ImageMagick and the Python bindings of
+GLib and AT-SPI.
 """
 
 import os
@@ -15,7 +16,10 @@ import threading
 import time
 from pathlib import Path
 
-from gi.repository import Gio, GLib
+import gi
+
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi, Gio, GLib  # noqa: E402
 
 APP_PORT = 53340
 RECEIVER_PORT = 53341
@@ -32,6 +36,7 @@ def main() -> None:
         test.receive_file_in_app()
         test.decline_file_in_app()
         test.receive_link_in_app()
+        test.read_window_like_a_screen_reader()
         test.receive_with_closed_window()
         test.open_file_from_file_manager()
         test.trust_device_and_receive_folders()
@@ -127,6 +132,28 @@ class Test:
         expect(sender.wait(TIMEOUT) == 0, "The link was not sent")
         self.screenshot("5-link")
         print("OK: received a link")
+
+    def read_window_like_a_screen_reader(self) -> None:
+        controls = {
+            Atspi.Role.CHECK_BOX,
+            Atspi.Role.COMBO_BOX,
+            Atspi.Role.ENTRY,
+            Atspi.Role.LINK,
+            Atspi.Role.PUSH_BUTTON,
+            Atspi.Role.RADIO_BUTTON,
+        }
+        Atspi.init()
+        names = []
+        waiting = [Atspi.get_desktop(0)]
+        while waiting:
+            element = waiting.pop()
+            waiting += filter(None, map(element.get_child_at_index, range(element.get_child_count())))
+            if element.get_role() in controls:
+                names.append(element.get_name())
+                expect(names[-1] != "", f"A {element.get_role_name()} has no name. The others are {names}")
+        for name in ("Settings", "Text or link to send", "Show QR code", "Copy", "Show in folder"):
+            expect(name in names, f"A screen reader cannot find {name!r}, only {names}")
+        print(f"OK: a screen reader can read {len(names)} controls")
 
     def receive_with_closed_window(self) -> None:
         notifications = Notifications()

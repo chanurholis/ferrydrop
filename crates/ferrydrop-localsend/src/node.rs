@@ -45,6 +45,9 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(10);
 /// Announce this device on every sixth check, for devices that were asleep before.
 const CHECKS_PER_ANNOUNCEMENT: u32 = 6;
 
+/// How often to try to reach a device at an address that the user entered.
+const MAX_ATTEMPTS: u32 = 3;
+
 const STOP_TIMEOUT: Duration = Duration::from_secs(2);
 const EVENT_CAPACITY: usize = 64;
 
@@ -223,14 +226,22 @@ impl Node {
         let no_answer = || NodeError::NoAnswer(address.to_owned());
 
         let handle = self.shared.discovery.handle().await.ok_or_else(no_answer)?;
-        let found = handle
-            .discover(&ip.to_string(), port, ProtocolType::Https)
-            .await
-            .map_err(|error| {
-                tracing::debug!("no answer from {address}: {error}");
-                no_answer()
-            })?
-            .ok_or_else(|| NodeError::ThisDevice(address.to_owned()))?;
+        let ip = ip.to_string();
+        let mut attempt = 1;
+        let found = loop {
+            match handle.discover(&ip, port, ProtocolType::Https).await {
+                Ok(found) => break found,
+                // Each attempt is short, and a crowded Wi-Fi network can lose it.
+                Err(error) => {
+                    tracing::debug!("no answer from {address} to attempt {attempt}: {error}");
+                    if attempt == MAX_ATTEMPTS {
+                        return Err(no_answer());
+                    }
+                    attempt += 1;
+                }
+            }
+        };
+        let found = found.ok_or_else(|| NodeError::ThisDevice(address.to_owned()))?;
         self.shared.publish_devices().await;
         to_device(&found).ok_or_else(no_answer)
     }
