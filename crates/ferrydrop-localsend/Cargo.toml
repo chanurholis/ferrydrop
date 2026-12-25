@@ -10,9 +10,11 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+bytes.workspace = true
 ferrydrop-core.workspace = true
 localsend.workspace = true
 parking_lot.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true

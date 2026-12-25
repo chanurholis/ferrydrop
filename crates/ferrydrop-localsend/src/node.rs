@@ -7,13 +7,12 @@ use std::{
     time::Duration,
 };
 
-use ferrydrop_core::{Device, DeviceKind, Event, Identity};
+use ferrydrop_core::{Device, DeviceKind, Event, FileStore, Identity};
 use localsend::{
     discovery::{DeviceIdentity, DiscoveryEvent},
     http::{
         server::{
-            ServerConfigV2, ServerHandle, TlsConfig, start_with_port,
-            v2::{PrepareUploadDecisionV2, ServerEventV2},
+            ServerConfigV2, ServerHandle, TlsConfig, start_with_port, v2::ServerEventV2,
             web::WebConfig,
         },
         state::ClientInfo,
@@ -32,6 +31,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     convert::{from_kind, inbound_device, to_device},
     discovery::Discovery,
+    receive::{Peer, Receiving},
 };
 
 /// How often to check whether devices are still there and whether the network changed.
@@ -53,6 +53,8 @@ pub struct NodeConfig {
     pub kind: DeviceKind,
     /// The port to listen on. If another program uses it, a free port is used instead.
     pub port: u16,
+    /// Where received files are saved.
+    pub store: FileStore,
 }
 
 /// Why something on the network did not work.
@@ -87,6 +89,7 @@ pub struct Node {
 struct Shared {
     server: ServerHandle,
     discovery: Discovery,
+    receiving: Receiving,
     events: mpsc::UnboundedSender<Event>,
     devices: Mutex<Vec<Device>>,
     checking: tokio::sync::Mutex<u32>,
@@ -123,6 +126,7 @@ impl Node {
         let shared = Arc::new(Shared {
             server,
             discovery,
+            receiving: Receiving::new(config.identity, config.store, events.clone()),
             events,
             devices: Mutex::default(),
             checking: tokio::sync::Mutex::default(),
@@ -176,6 +180,17 @@ impl Node {
         self.shared.discovery.seen(&found.device.fingerprint);
         self.shared.publish_devices().await;
         to_device(&found).ok_or_else(no_answer)
+    }
+
+    /// Accepts or refuses an offer. Returns `false` if the offer is no longer valid.
+    pub fn answer(&self, offer_id: &str, accept: bool) -> bool {
+        self.shared.receiving.answer(offer_id, accept)
+    }
+
+    /// Stops a transfer. Returns `false` if there is no such transfer.
+    pub async fn cancel(&self, transfer_id: &str) -> bool {
+        let shared = &self.shared;
+        shared.receiving.cancel(transfer_id, &shared.server).await
     }
 
     /// Goes offline.
@@ -234,6 +249,8 @@ impl Shared {
         };
         *count = count.wrapping_add(1);
 
+        self.receiving.stop_stalled(&self.server).await;
+
         if self.discovery.follow_network().await {
             self.spawn_search();
         } else {
@@ -254,14 +271,33 @@ impl Shared {
                 }
                 self.publish_devices().await;
             }
-            ServerEventV2::PrepareUpload { decision_tx, .. } => {
-                // The sender is gone if this fails.
-                let _ = decision_tx.send(PrepareUploadDecisionV2::Decline);
+            ServerEventV2::PrepareUpload {
+                session_id,
+                ip,
+                info,
+                sender_fingerprint,
+                files,
+                decision_tx,
+            } => {
+                let peer = Peer::new(ip, &info, sender_fingerprint);
+                self.receiving.offer(session_id, peer, files, decision_tx);
+            }
+            ServerEventV2::PrepareUploadAborted { session_id } => {
+                self.receiving.withdraw(&session_id);
+            }
+            ServerEventV2::FileUpload {
+                session_id,
+                file,
+                target_tx,
+                ..
+            } => self.receiving.save(&session_id, file, target_tx),
+            ServerEventV2::SessionEnd { session_id, reason } => {
+                self.receiving.end(&session_id, reason);
             }
             ServerEventV2::ListenerFailed { error } => {
                 tracing::error!("this device can no longer receive files: {error}");
             }
-            _ => {}
+            ServerEventV2::CancelReceived { .. } => {}
         }
     }
 
@@ -342,7 +378,8 @@ async fn listen(
         None,
         Some(ServerConfigV2 {
             pin: None,
-            verify_checksums: true,
+            // Files are checked while they are saved, before they get their final name.
+            verify_checksums: false,
             event_tx: events,
         }),
         WebConfig::default(),
@@ -392,6 +429,7 @@ mod tests {
             name: name.to_owned(),
             kind: DeviceKind::Computer,
             port: 0,
+            store: FileStore::new(dir.path().join("inbox")),
         };
         (Node::start(config, sender).await.unwrap(), receiver, dir)
     }
@@ -434,6 +472,7 @@ mod tests {
                 name: "Second".to_owned(),
                 kind: DeviceKind::Computer,
                 port: first.port(),
+                store: FileStore::new(dir.path()),
             },
             sender,
         )
