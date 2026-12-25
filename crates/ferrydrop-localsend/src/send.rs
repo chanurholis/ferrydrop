@@ -723,7 +723,7 @@ mod tests {
 
         assert_eq!(desk.finished().await.state, TransferState::Done);
         loop {
-            if let Event::Message { sender, text } = phone.next().await {
+            if let Event::Message { sender, text, .. } = phone.next().await {
                 assert_eq!((sender.name.as_str(), text), ("Desk", link));
                 break;
             }

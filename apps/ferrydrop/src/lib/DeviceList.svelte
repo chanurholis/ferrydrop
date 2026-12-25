@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { looksLike } from "./format";
   import { t } from "./i18n.svelte";
   import type { Device, DeviceKind, TrustedDevice } from "./types";
 
@@ -24,6 +25,11 @@
     browser: "device.browser",
     server: "device.server",
   } as const satisfies Record<DeviceKind, string>;
+
+  const isTrusted = (device: Device) => trusted.some(({ id }) => id === device.id);
+  /** Another device with the name of a trusted one can be an attack. */
+  const pretends = (device: Device) =>
+    !isTrusted(device) && trusted.some(({ name }) => looksLike(name, device.name));
 
   async function searchAgain(): Promise<void> {
     searching = true;
@@ -55,6 +61,9 @@
       <ul class="devices">
         {#each devices as device (device.id)}
           <li>
+            {#if pretends(device)}
+              <p class="state failed" role="alert">{t("offer.changed", { name: device.name })}</p>
+            {/if}
             <button aria-label={t("sendTo", { name: device.name })} onclick={() => send(device)}>
               <strong>{device.name}</strong>
               <span>{device.model ?? t(kinds[device.kind])} · {device.address}</span>
@@ -63,7 +72,7 @@
               <input
                 type="checkbox"
                 aria-label={`${t("trust")}: ${device.name}`}
-                checked={trusted.some(({ id }) => id === device.id)}
+                checked={isTrusted(device)}
                 onchange={(event) => setTrusted(device, event.currentTarget.checked)}
               />
               {t("trust")}

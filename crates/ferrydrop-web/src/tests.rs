@@ -8,7 +8,7 @@ use reqwest::{
     header::{ACCEPT_LANGUAGE, CONTENT_DISPOSITION, CONTENT_SECURITY_POLICY, COOKIE, SET_COOKIE},
     redirect::Policy,
 };
-use tokio::sync::mpsc;
+use tokio::{sync::mpsc, task::JoinHandle};
 
 use crate::{Sharing, SharingConfig, SharingError, sharing::UNUSED_AFTER};
 
@@ -63,6 +63,24 @@ impl Setup {
 
     fn inbox(&self, name: &str) -> PathBuf {
         self.dir.path().join("inbox").join(name)
+    }
+
+    /// Starts an upload that announces more than it sends, so it would never end.
+    fn endless_upload(
+        &self,
+        name: &str,
+        size: u64,
+    ) -> JoinHandle<reqwest::Result<reqwest::Response>> {
+        let content = futures_util::StreamExt::chain(
+            futures_util::stream::iter([std::io::Result::Ok("hello")]),
+            futures_util::stream::pending(),
+        );
+        let request = self
+            .browser
+            .put(self.url(&format!("/upload/{name}")))
+            .header("content-length", size)
+            .body(Body::wrap_stream(content));
+        tokio::spawn(request.send())
     }
 
     async fn status(&self, url: &str) -> StatusCode {
@@ -259,17 +277,7 @@ async fn the_page_closes_when_nobody_uses_it() {
 #[tokio::test]
 async fn stopping_cuts_a_running_upload() {
     let mut setup = Setup::new(&[], None, UNUSED_AFTER).await;
-    // This upload announces more than it sends, so it would never end.
-    let content = futures_util::StreamExt::chain(
-        futures_util::stream::iter([std::io::Result::Ok("hello")]),
-        futures_util::stream::pending(),
-    );
-    let request = setup
-        .browser
-        .put(setup.url("/upload/a.txt"))
-        .header("content-length", "1000")
-        .body(Body::wrap_stream(content));
-    let upload = tokio::spawn(request.send());
+    let upload = setup.endless_upload("a.txt", 1000);
     while !matches!(setup.next().await, Event::Transfer { .. }) {}
 
     let url = setup.url("");
@@ -284,6 +292,51 @@ async fn stopping_cuts_a_running_upload() {
         0
     );
     assert!(setup.browser.get(url).send().await.is_err());
+}
+
+#[tokio::test]
+async fn an_upload_that_sends_nothing_does_not_keep_the_page_open() {
+    let mut setup = Setup::new(&[], None, Duration::from_millis(500)).await;
+    let upload = setup.endless_upload("a.txt", 1000);
+    while !matches!(setup.next().await, Event::Transfer { .. }) {}
+
+    assert_eq!(setup.ended().await, SharingEnd::Unused);
+    upload.abort();
+}
+
+#[tokio::test]
+async fn uploads_at_the_same_time_share_the_free_space() {
+    let mut setup = Setup::new(&[], None, UNUSED_AFTER).await;
+    let store = FileStore::new(setup.dir.path());
+    // This fits once, but not twice.
+    let size = (0..63)
+        .rev()
+        .map(|power| 1_u64 << power)
+        .find(|size| store.check_space(*size).is_ok())
+        .unwrap();
+
+    let first = setup.endless_upload("a.txt", size);
+    while !matches!(setup.next().await, Event::Transfer { .. }) {}
+    let second = setup.endless_upload("b.txt", size).await.unwrap().unwrap();
+
+    assert_eq!(second.status(), StatusCode::INSUFFICIENT_STORAGE);
+    first.abort();
+    setup.sharing.stop().await;
+}
+
+#[tokio::test]
+async fn an_upload_cannot_choose_a_folder() {
+    let setup = Setup::new(&[], None, UNUSED_AFTER).await;
+    let url = setup.url("/upload/.config%2Fautostart%2F.a.desktop");
+
+    let answer = setup.browser.put(url).body("hello").send().await.unwrap();
+
+    assert_eq!(answer.status(), StatusCode::CREATED);
+    assert_eq!(
+        fs::read_to_string(setup.inbox("_a.desktop")).unwrap(),
+        "hello"
+    );
+    setup.sharing.stop().await;
 }
 
 #[tokio::test]

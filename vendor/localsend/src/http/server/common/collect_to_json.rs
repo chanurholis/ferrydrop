@@ -10,7 +10,7 @@ pub(crate) const SMALL_JSON_BODY_LIMIT: usize = 64 * 1024;
 
 /// The body limit of `prepare-upload`: its size grows with the number of files
 /// (a few hundred bytes each) and a text message is sent inline as `preview`.
-pub(crate) const PREPARE_UPLOAD_BODY_LIMIT: usize = 64 * 1024 * 1024;
+pub(crate) const PREPARE_UPLOAD_BODY_LIMIT: usize = 8 * 1024 * 1024;
 
 pub(crate) trait CollectToJson {
     /// Buffers the body, which is refused with `413 Payload Too Large` as soon

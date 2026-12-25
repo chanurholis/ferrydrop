@@ -32,6 +32,9 @@ use tokio_util::sync::CancellationToken;
 /// Longer texts are saved as a file.
 pub(crate) const MAX_MESSAGE_BYTES: usize = 16 * 1024;
 
+/// More than a person would send.
+const MAX_MESSAGES_PER_MINUTE: usize = 60;
+
 /// Stops a sender from filling the memory with a huge file list.
 const MAX_FILES: usize = 10_000;
 
@@ -75,6 +78,31 @@ pub(crate) struct Receiving {
     offers: Mutex<HashMap<String, WaitingOffer>>,
     sessions: Arc<Mutex<HashMap<String, Session>>>,
     last_answer: Arc<Mutex<Option<Instant>>>,
+    messages: Mutex<MessageLimit>,
+}
+
+/// Counts texts, to stop a flood of them.
+struct MessageLimit {
+    since: Instant,
+    count: usize,
+}
+
+impl MessageLimit {
+    fn new() -> Self {
+        Self {
+            since: Instant::now(),
+            count: 0,
+        }
+    }
+
+    /// Whether one more text is fine.
+    fn allow(&mut self) -> bool {
+        if self.since.elapsed() >= Duration::from_secs(60) {
+            *self = Self::new();
+        }
+        self.count += 1;
+        self.count <= MAX_MESSAGES_PER_MINUTE
+    }
 }
 
 struct WaitingOffer {
@@ -108,6 +136,7 @@ impl Receiving {
             offers: Mutex::default(),
             sessions: Arc::default(),
             last_answer: Arc::default(),
+            messages: Mutex::new(MessageLimit::new()),
         }
     }
 
@@ -120,11 +149,20 @@ impl Receiving {
         decision: oneshot::Sender<PrepareUploadDecisionV2>,
     ) {
         // If sending the decision fails, the sender is already gone.
+        let trust = self
+            .trusted
+            .check(&peer.sender.name, peer.sender.id.as_deref());
         if let Some(text) = message(&files) {
+            // Nobody has to accept a text, so a hostile device could send thousands of them.
+            if !self.messages.lock().allow() {
+                let _ = decision.send(PrepareUploadDecisionV2::Decline);
+                return;
+            }
             let _ = decision.send(PrepareUploadDecisionV2::Accept(Default::default()));
             answered(&self.last_answer);
             self.emit(Event::Message {
                 sender: peer.sender,
+                trust,
                 text: text.to_owned(),
             });
             return;
@@ -151,9 +189,6 @@ impl Receiving {
             })
             .collect();
         names.sort_by(|first, second| first.name.cmp(&second.name));
-        let trust = self
-            .trusted
-            .check(&peer.sender.name, peer.sender.id.as_deref());
         let offer = Offer {
             id: id.clone(),
             sender: peer.sender.clone(),
@@ -723,6 +758,16 @@ mod tests {
         ));
         assert_eq!(files_in(&setup.inbox()), 0);
         setup.node.stop().await;
+    }
+
+    #[test]
+    fn stops_a_flood_of_texts() {
+        let mut limit = MessageLimit::new();
+        let allowed = (0..1000).filter(|_| limit.allow()).count();
+        assert_eq!(allowed, MAX_MESSAGES_PER_MINUTE);
+
+        limit.since -= Duration::from_secs(60);
+        assert!(limit.allow());
     }
 
     #[tokio::test(flavor = "multi_thread")]

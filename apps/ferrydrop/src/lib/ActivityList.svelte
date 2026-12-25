@@ -25,7 +25,7 @@
     {#each activity as entry (entry.id)}
       <li>
         {#if entry.kind === "message"}
-          <MessageEntry sender={entry.sender} text={entry.text} {openLink} />
+          <MessageEntry sender={entry.sender} trust={entry.trust} text={entry.text} {openLink} />
         {:else}
           <TransferEntry transfer={entry.transfer} {cancel} {showFile} />
         {/if}

@@ -11,6 +11,7 @@ use std::{
 use ferrydrop_core::{
     Event, FileStore, LocalFile, Problem, ProblemKind, SharingEnd, network,
     outgoing::{self, UnreadableError},
+    storage::StorageError,
     text::clean_name,
 };
 use parking_lot::Mutex;
@@ -23,7 +24,7 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::server;
+use crate::{listener::LimitedListener, server};
 
 /// Close the page when nobody used it for this long.
 pub(crate) const UNUSED_AFTER: Duration = Duration::from_secs(10 * 60);
@@ -121,6 +122,8 @@ pub(crate) struct Share {
     wrong_pins: Mutex<u32>,
     last_use: Mutex<Instant>,
     end: Mutex<SharingEnd>,
+    /// The bytes that running uploads still need.
+    reserved: Mutex<u64>,
 }
 
 impl Sharing {
@@ -171,6 +174,7 @@ impl Sharing {
             wrong_pins: Mutex::default(),
             last_use: Mutex::new(Instant::now()),
             end: Mutex::new(SharingEnd::Stopped),
+            reserved: Mutex::default(),
         });
         let links = addresses
             .iter()
@@ -246,9 +250,24 @@ impl Share {
         false
     }
 
+    /// Keeps space on the disk for an upload, so that uploads at the same time cannot fill it.
+    pub(crate) fn reserve(&self, bytes: u64) -> Result<(), StorageError> {
+        let mut reserved = self.reserved.lock();
+        let needed = reserved.saturating_add(bytes);
+        self.store.check_space(needed)?;
+        *reserved = needed;
+        Ok(())
+    }
+
+    /// These bytes were written, or are not needed any more.
+    pub(crate) fn release(&self, bytes: u64) {
+        let mut reserved = self.reserved.lock();
+        *reserved = reserved.saturating_sub(bytes);
+    }
+
+    /// Running transfers count as use, but only while data moves.
     fn is_unused(&self, unused_after: Duration) -> bool {
-        let busy = self.transfers.available_permits() < MAX_TRANSFERS;
-        !busy && self.last_use.lock().elapsed() >= unused_after
+        self.last_use.lock().elapsed() >= unused_after
     }
 }
 
@@ -263,6 +282,7 @@ async fn listen(port: u16) -> Result<TcpListener, SharingError> {
 }
 
 async fn run(share: Arc<Share>, listener: TcpListener, unused_after: Duration) {
+    let listener = LimitedListener::new(listener);
     let server = axum::serve(listener, server::routes(Arc::clone(&share)))
         .with_graceful_shutdown(share.closed.clone().cancelled_owned())
         .into_future();
