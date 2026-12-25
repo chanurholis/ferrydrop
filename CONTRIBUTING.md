@@ -51,7 +51,9 @@ The pull request title uses the same format, because it becomes the commit messa
 ## Code
 
 - Write code, comments and documentation in simple English.
-- Format with `rustfmt`. Clippy warnings count as errors.
+- Format Rust with `rustfmt`, and the window in `apps/ferrydrop` with `npm run format`. Warnings from
+  Clippy and `svelte-check` count as errors.
+- Write texts that people see in `apps/ferrydrop/src/lib/messages`, not in the code.
 - Do not use `unwrap()` or `expect()` outside tests, unless a comment explains why it cannot fail.
 - Return typed errors from library crates.
 - Avoid `unsafe`. If it is needed, explain why it is safe in a `SAFETY:` comment.

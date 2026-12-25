@@ -48,6 +48,8 @@ pub struct Transfer {
     pub peer: String,
     /// What is happening now.
     pub state: TransferState,
+    /// Whether this is a text or a link instead of files. It then counts as one file.
+    pub is_text: bool,
     /// How many files there are.
     pub files_total: usize,
     /// How many files are complete.

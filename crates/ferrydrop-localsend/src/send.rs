@@ -51,6 +51,7 @@ pub(crate) struct Target {
 
 /// Content that is ready to be sent.
 pub(crate) struct Package {
+    is_text: bool,
     files: HashMap<String, FileDto>,
     sources: HashMap<String, FileContent>,
 }
@@ -89,6 +90,7 @@ impl Package {
     /// Reads the size and type of everything that will be sent.
     pub(crate) fn new(content: Content) -> Result<Self, NodeError> {
         let mut package = Self {
+            is_text: matches!(content, Content::Text(_)),
             files: HashMap::new(),
             sources: HashMap::new(),
         };
@@ -220,6 +222,7 @@ impl Sending {
                 direction: Direction::Send,
                 peer: target.name,
                 state: TransferState::Waiting,
+                is_text: package.is_text,
                 files_total: package.files.len(),
                 files_done: 0,
                 bytes_total: package.total_bytes(),

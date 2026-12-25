@@ -1,0 +1,343 @@
+:root {
+  color-scheme: light dark;
+  --background: #f5f6f8;
+  --surface: #ffffff;
+  --border: #c9ced6;
+  --text: #1b1f24;
+  --muted: #59626e;
+  --accent: #0b63ce;
+  --on-accent: #ffffff;
+  --good: #146c3a;
+  --bad: #b3261e;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #15181c;
+    --surface: #1f2429;
+    --border: #414a55;
+    --text: #e8ebef;
+    --muted: #a4adb8;
+    --accent: #7fb4ff;
+    --on-accent: #0a1c33;
+    --good: #7fd6a0;
+    --bad: #ff9c94;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  font-size: 1.25rem;
+}
+
+h2 {
+  font-size: 1.05rem;
+}
+
+ul {
+  list-style: none;
+}
+
+small,
+.hint {
+  color: var(--muted);
+  font-size: 0.87rem;
+}
+
+header,
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+}
+
+header p {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+header button,
+.notice button {
+  margin-left: auto;
+}
+
+.notice {
+  margin: 0 1.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.notice.error {
+  border-color: var(--bad);
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  align-items: start;
+  gap: 1.25rem;
+  padding: 0 1.25rem 1.25rem;
+}
+
+.column {
+  display: grid;
+  gap: 1.25rem;
+}
+
+section {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  justify-self: start;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button.quiet {
+  border-color: transparent;
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input:not([type="radio"]),
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+}
+
+textarea {
+  resize: vertical;
+}
+
+.choices,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.actions {
+  gap: 0.5rem;
+}
+
+.actions:empty {
+  display: none;
+}
+
+.actions.end {
+  justify-content: flex-end;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.field output {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+.pin input {
+  max-width: 10rem;
+}
+
+.files {
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.files span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files small {
+  flex: none;
+}
+
+.devices {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.devices button {
+  display: grid;
+  width: 100%;
+  padding: 0.6rem 0.9rem;
+  text-align: left;
+}
+
+.devices strong,
+.activity strong {
+  overflow-wrap: anywhere;
+}
+
+.devices span {
+  color: var(--muted);
+  font-size: 0.87rem;
+}
+
+details form {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.activity {
+  display: grid;
+  gap: 1rem;
+}
+
+.activity li {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.activity li + li {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.message {
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.state {
+  color: var(--muted);
+}
+
+.state.done {
+  color: var(--good);
+}
+
+.state.failed {
+  color: var(--bad);
+}
+
+progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+dialog {
+  height: fit-content;
+  width: min(30rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog[open],
+dialog form {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+}
+
+dialog h2 {
+  overflow-wrap: anywhere;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.drop-hint {
+  position: fixed;
+  inset: 0.75rem;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--accent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  font-size: 1.25rem;
+  pointer-events: none;
+}

@@ -51,6 +51,10 @@ async fn send(session: &mut Session, options: &SendArgs) -> anyhow::Result<Outco
             Ok(Outcome::Cancelled)
         }
         TransferState::Failed => bail!("{}", output::problem(&transfer)),
+        _ if transfer.is_text => {
+            println!("Sent the text to {}.", transfer.peer);
+            Ok(Outcome::Success)
+        }
         _ => {
             println!(
                 "Sent {} ({}) to {}.",

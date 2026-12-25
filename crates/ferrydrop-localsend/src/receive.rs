@@ -383,6 +383,7 @@ fn new_transfer(id: String, peer: &Peer, files_total: usize, bytes_total: u64) -
         direction: Direction::Receive,
         peer: peer.sender.name.clone(),
         state: TransferState::Running,
+        is_text: false,
         files_total,
         files_done: 0,
         bytes_total,
