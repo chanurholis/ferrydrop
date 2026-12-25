@@ -9,7 +9,7 @@ use std::{
 };
 
 use bytes::Bytes;
-use ferrydrop_core::{Direction, Event, Identity, Transfer, TransferState};
+use ferrydrop_core::{Direction, Event, Identity, Tracker, Transfer, TransferState};
 use futures_util::StreamExt;
 use localsend::{
     discovery::HttpChannel,
@@ -25,7 +25,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::{node::NodeError, receive::MAX_MESSAGE_BYTES, tracker::Tracker};
+use crate::{node::NodeError, receive::MAX_MESSAGE_BYTES};
 
 /// A receiver that takes no data for this long is gone.
 const STALLED_AFTER: Duration = Duration::from_secs(60);

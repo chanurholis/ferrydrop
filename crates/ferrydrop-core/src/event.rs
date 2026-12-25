@@ -35,4 +35,21 @@ pub enum Event {
         /// The transfer as it is now.
         transfer: Transfer,
     },
+    /// The page for browsers was closed.
+    SharingEnded {
+        /// Why it was closed.
+        reason: SharingEnd,
+    },
+}
+
+/// Why the page for browsers was closed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SharingEnd {
+    /// The user stopped sharing.
+    Stopped,
+    /// Nobody used the page for a while.
+    Unused,
+    /// Someone entered a wrong PIN too often.
+    WrongPin,
 }

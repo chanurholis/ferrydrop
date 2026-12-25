@@ -4,13 +4,13 @@ use std::{
     collections::HashMap,
     path::PathBuf,
     sync::Arc,
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, Instant},
 };
 
 use bytes::Bytes;
 use ferrydrop_core::{
-    Direction, Event, FileStore, Identity, Offer, OfferedFile, Sender, Transfer, TransferState,
-    storage::{PartialFile, safe_path},
+    Direction, Event, FileInfo, FileStore, Identity, IncomingFile, Offer, OfferedFile, Sender,
+    Tracker, Transfer, TransferState, incoming::IncomingError, storage::safe_path,
     text::clean_name,
 };
 use localsend::{
@@ -26,15 +26,8 @@ use localsend::{
     model::{discovery::ProtocolType, transfer::FileDto},
 };
 use parking_lot::Mutex;
-use sha2::{Digest, Sha256};
-use tokio::{
-    fs::File,
-    io::{AsyncWriteExt, BufWriter},
-    sync::{mpsc, oneshot},
-};
+use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
-
-use crate::tracker::Tracker;
 
 /// Longer texts are saved as a file.
 pub(crate) const MAX_MESSAGE_BYTES: usize = 16 * 1024;
@@ -51,7 +44,6 @@ const CANCEL_TIMEOUT: Duration = Duration::from_secs(1);
 const ANSWER_TIME: Duration = Duration::from_millis(500);
 
 const CHUNKS_IN_MEMORY: usize = 16;
-const WRITE_BUFFER: usize = 1024 * 1024;
 
 /// The device that wants to send something, and how to reach it.
 pub(crate) struct Peer {
@@ -413,9 +405,6 @@ async fn receive_file(
     cancel: &CancellationToken,
     on_bytes: impl Fn(u64),
 ) -> Result<PathBuf, String> {
-    let partial = store
-        .begin(&file.file_name)
-        .map_err(|error| error.to_string())?;
     let (chunk_sender, chunks) = mpsc::channel(CHUNKS_IN_MEMORY);
     let (result_sender, result_rx) = oneshot::channel();
     let accepted = target.send(FileUploadTarget::Stream {
@@ -428,7 +417,7 @@ async fn receive_file(
 
     let result = tokio::select! {
         () = cancel.cancelled() => Err("the transfer was cancelled".to_owned()),
-        result = write(partial, file, chunks, on_bytes) => result,
+        result = write(store, file, chunks, on_bytes) => result.map_err(|error| error.to_string()),
     };
     // The answer to the sender. It does not matter if the sender is gone.
     let _ = result_sender.send(result.as_ref().map(|_| ()).map_err(Clone::clone));
@@ -436,60 +425,26 @@ async fn receive_file(
 }
 
 async fn write(
-    partial: PartialFile,
+    store: &FileStore,
     file: &FileDto,
     mut chunks: mpsc::Receiver<Bytes>,
     on_bytes: impl Fn(u64),
-) -> Result<PathBuf, String> {
-    let failed = |error: std::io::Error| format!("cannot write the file: {error}");
-    let output = File::create(partial.path()).await.map_err(failed)?;
-    let mut output = BufWriter::with_capacity(WRITE_BUFFER, output);
-    let mut hash = file.sha256.as_ref().map(|_| Sha256::new());
-    let mut written = 0_u64;
-
+) -> Result<PathBuf, IncomingError> {
+    let info = FileInfo {
+        name: file.file_name.clone(),
+        size: file.size,
+        sha256: file.sha256.clone(),
+        modified: file
+            .metadata
+            .as_ref()
+            .and_then(|metadata| metadata.modified_time()),
+    };
+    let mut output = IncomingFile::create(store, info).await?;
     while let Some(chunk) = chunks.recv().await {
-        let count = chunk.len() as u64;
-        written = written.saturating_add(count);
-        if written > file.size {
-            return Err("the sender sent more data than announced".to_owned());
-        }
-        output.write_all(&chunk).await.map_err(failed)?;
-        if let Some(hash) = &mut hash {
-            hash.update(&chunk);
-        }
-        on_bytes(count);
+        output.write(&chunk).await?;
+        on_bytes(chunk.len() as u64);
     }
-    output.flush().await.map_err(failed)?;
-
-    if written != file.size {
-        return Err("the sender stopped before the file was complete".to_owned());
-    }
-    if let (Some(hash), Some(expected)) = (hash, &file.sha256) {
-        let actual: String = hash
-            .finalize()
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
-        if !actual.eq_ignore_ascii_case(expected) {
-            return Err("the file was damaged on the way".to_owned());
-        }
-    }
-
-    let modified = file
-        .metadata
-        .as_ref()
-        .and_then(|metadata| metadata.modified_time());
-    set_modified(output.into_inner(), modified).await;
-    partial.finish().map_err(|error| error.to_string())
-}
-
-async fn set_modified(file: File, modified: Option<SystemTime>) {
-    let file = file.into_std().await;
-    if let Some(modified) = modified
-        && let Err(error) = file.set_modified(modified)
-    {
-        tracing::debug!("cannot keep the date of the file: {error}");
-    }
+    output.finish().await
 }
 
 #[cfg(test)]

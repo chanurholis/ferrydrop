@@ -88,7 +88,8 @@ async fn receive(session: &mut Session, options: &ReceiveArgs) -> anyhow::Result
                     progress = Progress::new();
                 }
             }
-            Event::Devices { .. } | Event::Transfer { .. } => {}
+            // This command has no page for browsers.
+            Event::Devices { .. } | Event::Transfer { .. } | Event::SharingEnded { .. } => {}
         }
     }
 }

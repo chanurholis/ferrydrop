@@ -67,6 +67,15 @@ describe("Session", () => {
     expect(session.busy).toBe(false);
   });
 
+  test("remembers why the page for browsers was closed", () => {
+    session.sharingStarted([{ url: "http://192.168.1.10:53318/abc", qr_code: "<svg/>" }]);
+    expect(session.links).toHaveLength(1);
+
+    session.handle({ event: "sharing_ended", reason: "unused" });
+    expect(session.links).toHaveLength(0);
+    expect(session.sharingEnd).toBe("unused");
+  });
+
   test("shows the newest message first and forgets old ones", () => {
     for (let count = 1; count <= 150; count += 1) {
       session.handle({ event: "message", sender: offer.sender, text: `Text ${count}` });

@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use ferrydrop_core::{Device, Settings, settings};
 use ferrydrop_localsend::Content;
+use ferrydrop_web::Link;
 use serde::{Serialize, Serializer};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FilePath};
@@ -138,6 +139,23 @@ pub async fn answer(offer_id: String, accept: bool, service: State<'_, Service>)
 #[tauri::command]
 pub async fn cancel(transfer_id: String, service: State<'_, Service>) -> Result<bool> {
     Ok(service.online().await?.node.cancel(&transfer_id).await)
+}
+
+/// Opens a page for devices that only have a browser, and returns the links to it.
+#[tauri::command]
+pub async fn start_sharing(
+    paths: Vec<PathBuf>,
+    pin: Option<String>,
+    service: State<'_, Service>,
+) -> Result<Vec<Link>> {
+    Ok(service.start_sharing(paths, pin).await?)
+}
+
+/// Closes the page for browsers.
+#[tauri::command]
+pub async fn stop_sharing(service: State<'_, Service>) -> Result<()> {
+    service.stop_sharing().await;
+    Ok(())
 }
 
 /// Saves the settings and uses them right away.
