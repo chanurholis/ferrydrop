@@ -4,7 +4,7 @@ use std::{
     collections::HashMap,
     path::PathBuf,
     sync::Arc,
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 use bytes::Bytes;
@@ -47,6 +47,9 @@ const STALLED_AFTER: Duration = Duration::from_secs(60);
 
 /// How long to wait for the sender when a transfer is cancelled.
 const CANCEL_TIMEOUT: Duration = Duration::from_secs(1);
+/// How long an answer may take to reach the sender.
+const ANSWER_TIME: Duration = Duration::from_millis(500);
+
 const CHUNKS_IN_MEMORY: usize = 16;
 const WRITE_BUFFER: usize = 1024 * 1024;
 
@@ -78,6 +81,7 @@ pub(crate) struct Receiving {
     events: mpsc::UnboundedSender<Event>,
     offers: Mutex<HashMap<String, WaitingOffer>>,
     sessions: Arc<Mutex<HashMap<String, Session>>>,
+    last_answer: Arc<Mutex<Option<Instant>>>,
 }
 
 struct WaitingOffer {
@@ -108,6 +112,7 @@ impl Receiving {
             events,
             offers: Mutex::default(),
             sessions: Arc::default(),
+            last_answer: Arc::default(),
         }
     }
 
@@ -121,11 +126,12 @@ impl Receiving {
     ) {
         // If sending the decision fails, the sender is already gone.
         if let Some(text) = message(&files) {
+            let _ = decision.send(PrepareUploadDecisionV2::Accept(Default::default()));
+            answered(&self.last_answer);
             self.emit(Event::Message {
                 sender: peer.sender,
                 text: text.to_owned(),
             });
-            let _ = decision.send(PrepareUploadDecisionV2::Accept(Default::default()));
             return;
         }
 
@@ -134,6 +140,7 @@ impl Receiving {
             .fold(0_u64, |total, file| total.saturating_add(file.size));
         if let Err(error) = self.check(&files, total_bytes) {
             let _ = decision.send(PrepareUploadDecisionV2::Decline);
+            answered(&self.last_answer);
             let mut transfer = new_transfer(id, &peer, files.len(), total_bytes);
             transfer.state = TransferState::Failed;
             transfer.error = Some(error);
@@ -174,6 +181,7 @@ impl Receiving {
             return false;
         };
         if !accept {
+            answered(&self.last_answer);
             return offer
                 .decision
                 .send(PrepareUploadDecisionV2::Decline)
@@ -228,6 +236,7 @@ impl Receiving {
         };
 
         let sessions = Arc::clone(&self.sessions);
+        let last_answer = Arc::clone(&self.last_answer);
         let store = self.store.clone();
         let id = id.to_owned();
         tokio::spawn(async move {
@@ -237,6 +246,7 @@ impl Receiving {
                 }
             })
             .await;
+            answered(&last_answer);
 
             let mut sessions = sessions.lock();
             if let Some(session) = sessions.get_mut(&id) {
@@ -302,6 +312,15 @@ impl Receiving {
         }
     }
 
+    /// Waits until the last answers had time to reach their senders. The server cuts all connections
+    /// when it stops.
+    pub(crate) async fn wait_for_answers(&self) {
+        let last_answer = *self.last_answer.lock();
+        if let Some(last_answer) = last_answer {
+            tokio::time::sleep_until((last_answer + ANSWER_TIME).into()).await;
+        }
+    }
+
     fn check(&self, files: &HashMap<String, FileDto>, total_bytes: u64) -> Result<(), String> {
         if files.len() > MAX_FILES {
             return Err(format!("more than {MAX_FILES} files were offered at once"));
@@ -331,6 +350,10 @@ impl Receiving {
         // Nobody listens any more when the app is closing.
         let _ = self.events.send(event);
     }
+}
+
+fn answered(last_answer: &Mutex<Option<Instant>>) {
+    *last_answer.lock() = Some(Instant::now());
 }
 
 fn finish_if_complete(sessions: &mut HashMap<String, Session>, id: &str) {

@@ -255,6 +255,7 @@ impl Node {
     pub async fn stop(self) {
         self.shared.shutdown.cancel();
         self.shared.discovery.stop().await;
+        self.shared.receiving.wait_for_answers().await;
         // The receiver is gone if the server stopped by itself.
         let _ = self.server_stop.send(());
         let stopped = async {

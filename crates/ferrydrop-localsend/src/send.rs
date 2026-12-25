@@ -627,6 +627,33 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_receiver_can_leave_right_after_a_message() {
+        let (mut desk, mut phone, id) = pair().await;
+
+        desk.node
+            .send(&id, Content::Text("hello".to_owned()), None)
+            .await
+            .unwrap();
+        while !matches!(phone.next().await, Event::Message { .. }) {}
+        phone.node.stop().await;
+
+        assert_eq!(desk.finished().await.state, TransferState::Done);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_receiver_can_leave_right_after_a_file() {
+        let (mut desk, mut phone, id) = pair().await;
+        let content = Content::Files(vec![desk.file("a.txt", b"hello")]);
+
+        desk.node.send(&id, content, None).await.unwrap();
+        phone.answer(true).await;
+        assert_eq!(phone.finished().await.state, TransferState::Done);
+        phone.node.stop().await;
+
+        assert_eq!(desk.finished().await.state, TransferState::Done);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn reports_a_refusal() {
         let (mut desk, mut phone, id) = pair().await;
         let path = desk.file("a.txt", b"hello");
