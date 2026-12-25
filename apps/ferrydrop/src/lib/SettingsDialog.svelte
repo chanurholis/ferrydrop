@@ -3,16 +3,18 @@
 
   import { pickFolder, saveSettings } from "./api";
   import { t } from "./i18n";
-  import type { Overview, Settings } from "./types";
+  import type { Overview, Settings, TrustedDevice } from "./types";
 
   interface Props {
     settings: Settings;
     busy: boolean;
+    trusted: TrustedDevice[];
+    setTrusted: (device: TrustedDevice, trusted: boolean) => Promise<void>;
     saved: (overview: Overview) => void;
     close: () => void;
   }
 
-  let { settings, busy, saved, close }: Props = $props();
+  let { settings, busy, trusted, setTrusted, saved, close }: Props = $props();
 
   let dialog: HTMLDialogElement;
   let changed = $state(untrack(() => ({ ...settings })));
@@ -60,6 +62,27 @@
       <input type="checkbox" bind:checked={changed.keep_running} />
       {t("settings.keepRunning")}
     </label>
+
+    {#if trusted.length > 0}
+      <div class="field">
+        <span id="trusted-label">{t("settings.trusted")}</span>
+        <ul class="files" aria-labelledby="trusted-label">
+          {#each trusted as device (device.id)}
+            <li>
+              <span title={device.id}>{device.name}</span>
+              <button
+                type="button"
+                class="quiet"
+                aria-label={t("settings.distrust", { name: device.name })}
+                onclick={() => setTrusted(device, false)}
+              >
+                ×
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
 
     {#if error}
       <p class="state failed" role="alert">{error}</p>

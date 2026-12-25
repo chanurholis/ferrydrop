@@ -2,10 +2,12 @@
 
 use std::{collections::HashMap, sync::Mutex};
 
-use ferrydrop_core::{Direction, Event, Transfer, TransferState, text::clean_text};
+use ferrydrop_core::{Direction, Event, Transfer, TransferState, Trust, text::clean_text};
 use notify_rust::{Notification, Timeout};
 use tauri::{AppHandle, Manager};
 
+#[cfg(target_os = "linux")]
+use crate::service::{Service, ServiceError};
 use crate::texts::{count_files, text};
 
 const MAX_BODY_CHARACTERS: usize = 200;
@@ -26,8 +28,12 @@ pub fn notify(app: &AppHandle, event: &Event) {
                 "offer.title",
                 &[("name", &offer.sender.name), ("files", &files)],
             );
-            let names: Vec<&str> = offer.files.iter().map(|file| file.name.as_str()).collect();
-            show(app, &title, &names.join(", "), Some(offer.id.clone()));
+            let mut lines: Vec<&str> = offer.files.iter().map(|file| file.name.as_str()).collect();
+            let warning = text("offer.changed", &[("name", &offer.sender.name)]);
+            if offer.trust == Trust::Changed {
+                lines.insert(0, &warning);
+            }
+            show(app, &title, &lines.join("\n"), Some(offer.id.clone()));
         }
         Event::Message { sender, text: body } if !is_visible(app) => {
             let title = text("messageFrom", &[("name", &sender.name)]);
@@ -135,12 +141,13 @@ fn wait(
 fn answer(app: &AppHandle, offer: String, accept: bool) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let service = app.state::<crate::service::Service>();
-        match service.online().await {
-            Ok(online) => {
-                online.node.answer(&offer, accept);
-            }
-            Err(error) => tracing::warn!("the offer cannot be answered: {error}"),
+        let service = app.state::<Service>();
+        let answered = async {
+            let online = service.online().await?;
+            Ok::<_, ServiceError>(online.node()?.answer(&offer, accept))
+        };
+        if let Err(error) = answered.await {
+            tracing::warn!("the offer cannot be answered: {error}");
         }
         // The window also shows this offer.
         crate::emit(&app, &Event::OfferWithdrawn { id: offer });

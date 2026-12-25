@@ -1,9 +1,9 @@
 //! Goes online with the settings of the user.
 
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
 use anyhow::Context;
-use ferrydrop_core::{DeviceKind, Event, FileStore, Identity, Settings, settings};
+use ferrydrop_core::{DeviceKind, Event, FileStore, Identity, Settings, TrustStore, settings};
 use ferrydrop_localsend::{Node, NodeConfig};
 use tokio::sync::mpsc;
 
@@ -37,6 +37,7 @@ impl Session {
             kind: DeviceKind::Computer,
             port: cli.port.unwrap_or(settings.port),
             store: FileStore::new(download_dir.unwrap_or(settings.download_dir)),
+            trusted: Arc::new(TrustStore::load(&dir)?),
         };
         let node = Node::start(config, sender).await?;
         Ok(Self { node, events, name })

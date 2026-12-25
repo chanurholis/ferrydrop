@@ -1,14 +1,18 @@
 //! Opens and closes the page.
 
 use std::{
-    fs, io,
+    io,
     net::Ipv4Addr,
     path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
 };
 
-use ferrydrop_core::{Event, FileStore, SharingEnd, text::clean_name};
+use ferrydrop_core::{
+    Event, FileStore, LocalFile, SharingEnd,
+    outgoing::{self, UnreadableError},
+    text::clean_name,
+};
 use parking_lot::Mutex;
 use qrcode::{QrCode, render::svg};
 use tokio::{
@@ -39,7 +43,7 @@ const QR_SIZE: u32 = 240;
 pub struct SharingConfig {
     /// The name of this device, shown on the page.
     pub name: String,
-    /// The files that the browser can download. This can be empty.
+    /// The files and folders that the browser can download. This can be empty.
     pub files: Vec<PathBuf>,
     /// Where uploaded files are saved.
     pub store: FileStore,
@@ -56,13 +60,11 @@ pub enum SharingError {
     #[error("this device is not connected to a local network")]
     NoNetwork,
     /// A file cannot be shared.
-    #[error("cannot read {path}: {source}")]
-    Unreadable {
-        /// The file.
-        path: PathBuf,
-        /// The reason.
-        source: io::Error,
-    },
+    #[error("{0}")]
+    Unreadable(#[from] UnreadableError),
+    /// The files could not be listed.
+    #[error("cannot read the files: {0}")]
+    Read(String),
     /// The page could not be served.
     #[error("cannot listen on port {port}: {source}")]
     Listen {
@@ -92,7 +94,7 @@ pub struct Sharing {
 /// Everything the page needs while it is open.
 pub(crate) struct Share {
     pub(crate) name: String,
-    pub(crate) files: Vec<SharedFile>,
+    pub(crate) files: Vec<LocalFile>,
     pub(crate) store: FileStore,
     pub(crate) pin: Option<String>,
     /// The first part of every path. Without it, nothing can be opened.
@@ -105,13 +107,6 @@ pub(crate) struct Share {
     wrong_pins: Mutex<u32>,
     last_use: Mutex<Instant>,
     end: Mutex<SharingEnd>,
-}
-
-/// A file that the browser can download.
-pub(crate) struct SharedFile {
-    pub(crate) name: String,
-    pub(crate) path: PathBuf,
-    pub(crate) size: u64,
 }
 
 impl Sharing {
@@ -133,11 +128,10 @@ impl Sharing {
         addresses: &[Ipv4Addr],
         unused_after: Duration,
     ) -> Result<Self, SharingError> {
-        let files = config
-            .files
-            .into_iter()
-            .map(SharedFile::new)
-            .collect::<Result<_, _>>()?;
+        // Reading many files can take a while.
+        let files = tokio::task::spawn_blocking(|| outgoing::collect(config.files))
+            .await
+            .map_err(|error| SharingError::Read(error.to_string()))??;
         let listener = listen(config.port).await?;
         let port = listener
             .local_addr()
@@ -241,30 +235,6 @@ impl Share {
     fn is_unused(&self, unused_after: Duration) -> bool {
         let busy = self.transfers.available_permits() < MAX_TRANSFERS;
         !busy && self.last_use.lock().elapsed() >= unused_after
-    }
-}
-
-impl SharedFile {
-    fn new(path: PathBuf) -> Result<Self, SharingError> {
-        let unreadable = |source| SharingError::Unreadable {
-            path: path.clone(),
-            source,
-        };
-        let metadata = fs::metadata(&path).map_err(unreadable)?;
-        if !metadata.is_file() {
-            return Err(unreadable(io::Error::other("it is not a file")));
-        }
-        // Finds missing permissions now, instead of when somebody wants the file.
-        fs::File::open(&path).map_err(unreadable)?;
-        let name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        Ok(Self {
-            name,
-            size: metadata.len(),
-            path,
-        })
     }
 }
 

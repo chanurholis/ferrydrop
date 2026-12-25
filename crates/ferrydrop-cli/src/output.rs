@@ -1,6 +1,6 @@
 //! Shows devices, sizes and progress.
 
-use ferrydrop_core::{Device, Offer, Transfer, TransferState};
+use ferrydrop_core::{Device, Offer, Transfer, TransferState, Trust};
 use indicatif::{HumanBytes, HumanDuration, ProgressBar, ProgressStyle};
 
 const MAX_LISTED_FILES: usize = 10;
@@ -16,12 +16,20 @@ pub fn device(device: &Device) -> String {
 /// What another device wants to send.
 pub fn offer(offer: &Offer) -> String {
     let count = offer.files.len();
-    let mut lines = vec![format!(
+    let mut lines = Vec::new();
+    if offer.trust == Trust::Changed {
+        lines.push(format!(
+            "Warning: this is not the {} that you trust. The app was installed again on that device, or \
+             somebody pretends to be it.",
+            offer.sender.name
+        ));
+    }
+    lines.push(format!(
         "{} wants to send {} ({}):",
         offer.sender.name,
         files(count),
         HumanBytes(offer.total_bytes)
-    )];
+    ));
     for file in offer.files.iter().take(MAX_LISTED_FILES) {
         lines.push(format!("  {}  {}", file.name, HumanBytes(file.size)));
     }

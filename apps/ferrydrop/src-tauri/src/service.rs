@@ -1,10 +1,13 @@
 //! Keeps this device online while the app is running.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use ferrydrop_core::{
-    Device, DeviceKind, Event, FileStore, Identity, Settings, identity::IdentityError,
-    settings::SettingsError, text::clean_name,
+    ConfigFileError, Device, DeviceKind, Event, FileStore, Identity, Settings, TrustStore,
+    TrustedDevice, identity::IdentityError, text::clean_name,
 };
 use ferrydrop_localsend::{Node, NodeConfig, NodeError};
 use ferrydrop_web::{Link, Sharing, SharingConfig, SharingError};
@@ -22,6 +25,8 @@ const BROWSER_PORT: u16 = 53318;
 pub enum ServiceError {
     #[error("the app is not ready yet")]
     NotReady,
+    #[error("this device is hidden; make it visible first")]
+    Hidden,
     #[error("the device needs a name")]
     NameMissing,
     #[error("the port must be between {FIRST_FREE_PORT} and {}", u16::MAX)]
@@ -31,7 +36,7 @@ pub enum ServiceError {
     #[error("{0}")]
     Identity(#[from] IdentityError),
     #[error("{0}")]
-    Settings(#[from] SettingsError),
+    Settings(#[from] ConfigFileError),
     #[error("{0}")]
     Node(#[from] NodeError),
     #[error("{0}")]
@@ -42,10 +47,13 @@ pub enum ServiceError {
 #[derive(Clone, Debug, Serialize)]
 pub struct Overview {
     settings: Settings,
-    /// The port in use. It differs from the settings if another program uses that port.
-    port: u16,
+    /// The port in use. It differs from the settings if another program uses that port. A hidden
+    /// device uses no port.
+    port: Option<u16>,
     /// The devices that were found so far.
     devices: Vec<Device>,
+    /// The devices that may send files without a question.
+    trusted: Vec<TrustedDevice>,
 }
 
 /// This device, online or not.
@@ -55,10 +63,12 @@ pub struct Service {
     sharing: Mutex<Option<Sharing>>,
 }
 
-/// The parts that exist while this device is online.
+/// The parts that exist while the app is running.
 pub struct Online {
-    pub node: Node,
+    /// This device on the network, or `None` while it is hidden.
+    node: Option<Node>,
     pub settings: Settings,
+    pub trusted: Arc<TrustStore>,
     config_dir: PathBuf,
     identity: Identity,
     events: mpsc::UnboundedSender<Event>,
@@ -79,7 +89,8 @@ impl Service {
         let settings = Settings::load(config_dir)?;
         let identity = Identity::load_or_create(config_dir)?;
         let (events, mut receiver) = mpsc::unbounded_channel();
-        let node = start_node(&settings, &identity, &events).await?;
+        let trusted = Arc::new(TrustStore::load(config_dir)?);
+        let node = start_node(&settings, &identity, &trusted, &events).await?;
         tokio::spawn(async move {
             while let Some(event) = receiver.recv().await {
                 on_event(event);
@@ -89,6 +100,7 @@ impl Service {
         let started = online.insert(Online {
             node,
             settings,
+            trusted,
             config_dir: config_dir.to_owned(),
             identity,
             events,
@@ -143,8 +155,9 @@ impl Service {
     /// Cancels everything and goes offline.
     pub async fn stop(&self) {
         self.stop_sharing().await;
-        if let Some(online) = self.online.write().await.take() {
-            online.node.stop().await;
+        let online = self.online.write().await.take();
+        if let Some(node) = online.and_then(|online| online.node) {
+            node.stop().await;
         }
     }
 
@@ -160,11 +173,20 @@ impl Service {
 
         // The old port must be free before it can be used again. If going online fails, the window
         // can call `start` to try again.
-        previous.node.stop().await;
-        let node = start_node(&settings, &previous.identity, &previous.events).await?;
+        if let Some(node) = previous.node {
+            node.stop().await;
+        }
+        let node = start_node(
+            &settings,
+            &previous.identity,
+            &previous.trusted,
+            &previous.events,
+        )
+        .await?;
         let online = guard.insert(Online {
             node,
             settings,
+            trusted: previous.trusted,
             config_dir: previous.config_dir,
             identity: previous.identity,
             events: previous.events,
@@ -174,28 +196,41 @@ impl Service {
 }
 
 impl Online {
+    /// This device on the network.
+    pub fn node(&self) -> Result<&Node, ServiceError> {
+        self.node.as_ref().ok_or(ServiceError::Hidden)
+    }
+
     fn overview(&self) -> Overview {
         Overview {
             settings: self.settings.clone(),
-            port: self.node.port(),
-            devices: self.node.devices(),
+            port: self.node.as_ref().map(Node::port),
+            devices: self.node.as_ref().map(Node::devices).unwrap_or_default(),
+            trusted: self.trusted.devices(),
         }
     }
 }
 
+/// Goes online, unless the user wants to be hidden. Looking for other devices tells them about this
+/// one, so a hidden device cannot do that either.
 async fn start_node(
     settings: &Settings,
     identity: &Identity,
+    trusted: &Arc<TrustStore>,
     events: &mpsc::UnboundedSender<Event>,
-) -> Result<Node, NodeError> {
+) -> Result<Option<Node>, NodeError> {
+    if !settings.visible {
+        return Ok(None);
+    }
     let config = NodeConfig {
         identity: identity.clone(),
         name: settings.device_name.clone(),
         kind: device_kind(),
         port: settings.port,
         store: FileStore::new(&settings.download_dir),
+        trusted: Arc::clone(trusted),
     };
-    Node::start(config, events.clone()).await
+    Node::start(config, events.clone()).await.map(Some)
 }
 
 fn device_kind() -> DeviceKind {
@@ -250,7 +285,7 @@ mod tests {
         let second = service.start(dir.path(), |_| {}).await.unwrap();
 
         assert_eq!(first.port, second.port);
-        assert_eq!(service.online().await.unwrap().node.port(), first.port);
+        assert!(first.port.is_some());
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -261,12 +296,36 @@ mod tests {
         let port = service.start(dir.path(), |_| {}).await.unwrap().port;
 
         settings.device_name = " Kitchen ".to_owned();
-        settings.port = port;
+        settings.port = port.unwrap();
         let overview = service.change_settings(settings).await.unwrap();
 
         assert_eq!(overview.settings.device_name, "Kitchen");
         assert_eq!(overview.port, port);
         assert_eq!(Settings::load(dir.path()).unwrap(), overview.settings);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_hidden_device_is_offline() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut settings = prepare(dir.path());
+        let service = Service::default();
+        let port = service.start(dir.path(), |_| {}).await.unwrap().port;
+
+        settings.visible = false;
+        settings.port = port.unwrap();
+        let hidden = service.change_settings(settings.clone()).await.unwrap();
+        let answer = std::net::TcpStream::connect(("127.0.0.1", settings.port));
+
+        assert_eq!(hidden.port, None);
+        assert!(answer.is_err());
+        assert!(matches!(
+            service.online().await.unwrap().node(),
+            Err(ServiceError::Hidden)
+        ));
+
+        settings.visible = true;
+        let visible = service.change_settings(settings).await.unwrap();
+        assert_eq!(visible.port, port);
     }
 
     #[test]

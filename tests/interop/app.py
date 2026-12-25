@@ -34,7 +34,9 @@ def main() -> None:
         test.receive_link_in_app()
         test.receive_with_closed_window()
         test.open_file_from_file_manager()
+        test.trust_device_and_receive_folders()
         test.show_dark_theme()
+        test.hide_device()
 
 
 class Test:
@@ -84,8 +86,8 @@ class Test:
         return process
 
     def send_text_from_app(self) -> None:
-        # Settings, the kind of content, the text, the PIN, "Search again", the first device.
-        press("Tab", "Tab", "Right", "Tab")
+        # The switch, the settings, the kind of content, the text, the PIN, "Search again", the first device.
+        press("Tab", "Tab", "Tab", "Right", "Tab")
         output("xdotool", "type", "Hello from the app")
         self.wait_for_devices()
         press("Tab", "Tab", "Tab")
@@ -154,6 +156,40 @@ class Test:
         self.screenshot("6-file-manager")
         print("OK: opened a file from the file manager")
 
+    def trust_device_and_receive_folders(self) -> None:
+        folder = self.root / "photos"
+        (folder / "2026").mkdir(parents=True)
+        (folder / "2026" / "beach.jpg").write_bytes(b"beach")
+        sender = self.send(str(folder))
+        # "Decline" has the focus. Then come "Accept" and "Always accept files from this device".
+        press("Tab", "Tab", "space")
+        self.screenshot("7-trust")
+        press("shift+Tab", "Return")
+        expect(sender.wait(TIMEOUT) == 0, "The folder was not sent")
+        expect((self.inbox / "photos" / "2026" / "beach.jpg").read_bytes() == b"beach", "The folder is different")
+        expect('name = "Phone"' in (self.config / "trusted.toml").read_text(), "The device is not trusted")
+
+        source = self.root / "from a trusted device.txt"
+        source.write_text("hello")
+        sender = self.send(str(source))
+        expect(sender.wait(TIMEOUT) == 0, "The app asked about a trusted device")
+        expect((self.inbox / source.name).read_text() == "hello", "The file is different")
+        print("OK: received a folder, and a file from a trusted device")
+
+    def hide_device(self) -> None:
+        self.process = self.start_app({})
+        # The first element is the switch.
+        press("Tab", "space")
+        for _ in range(TIMEOUT):
+            if not is_listening(APP_PORT):
+                break
+            time.sleep(1)
+        expect(not is_listening(APP_PORT), "Other devices can still reach this device")
+        self.screenshot("9-hidden")
+        self.process.terminate()
+        self.process.wait(TIMEOUT)
+        print("OK: hid this device")
+
     def is_window_visible(self) -> bool:
         search = ["xdotool", "search", "--onlyvisible", "--name", "^FerryDrop$"]
         return subprocess.run(search, capture_output=True, timeout=TIMEOUT).returncode == 0
@@ -162,7 +198,7 @@ class Test:
         self.process.terminate()
         self.process.wait(TIMEOUT)
         self.process = self.start_app({"GTK_THEME": "Adwaita:dark"})
-        self.screenshot("7-dark")
+        self.screenshot("8-dark")
         self.process.terminate()
         self.process.wait(TIMEOUT)
 

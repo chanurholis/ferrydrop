@@ -3,20 +3,30 @@
 
   import { formatBytes } from "./format";
   import { countFiles, t } from "./i18n";
-  import type { Offer } from "./types";
+  import type { Offer, TrustedDevice } from "./types";
 
   interface Props {
     offer: Offer;
     answer: (id: string, accept: boolean) => Promise<void>;
+    setTrusted: (device: TrustedDevice, trusted: boolean) => Promise<void>;
   }
 
-  let { offer, answer }: Props = $props();
+  let { offer, answer, setTrusted }: Props = $props();
 
   const MAX_FILES = 8;
 
   let dialog: HTMLDialogElement;
+  let trust = $state(false);
 
   onMount(() => dialog.showModal());
+
+  async function accept(): Promise<void> {
+    const { id, name } = offer.sender;
+    if (trust && id) {
+      await setTrusted({ id, name }, true);
+    }
+    await answer(offer.id, true);
+  }
 
   /** Closing the dialog with the Escape key declines the offer. */
   function decline(event: Event): void {
@@ -29,6 +39,9 @@
   <h2 id="offer-title">
     {t("offer.title", { name: offer.sender.name, files: countFiles(offer.files.length) })}
   </h2>
+  {#if offer.trust === "changed"}
+    <p class="notice error" role="alert">{t("offer.changed", { name: offer.sender.name })}</p>
+  {/if}
   <p class="hint">{formatBytes(offer.total_bytes)} · {offer.sender.address}</p>
   <ul class="files">
     {#each offer.files.slice(0, MAX_FILES) as file, index (index)}
@@ -44,6 +57,12 @@
   <div class="actions end">
     <!-- The first button gets the focus, so pressing Enter by accident saves nothing. -->
     <button onclick={() => answer(offer.id, false)}>{t("decline")}</button>
-    <button class="primary" onclick={() => answer(offer.id, true)}>{t("accept")}</button>
+    <button class="primary" onclick={accept}>{t("accept")}</button>
   </div>
+  {#if offer.sender.id}
+    <label>
+      <input type="checkbox" bind:checked={trust} />
+      {t("offer.trust")}
+    </label>
+  {/if}
 </dialog>

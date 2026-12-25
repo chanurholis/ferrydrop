@@ -10,8 +10,8 @@ use std::{
 use bytes::Bytes;
 use ferrydrop_core::{
     Direction, Event, FileInfo, FileStore, Identity, IncomingFile, Offer, OfferedFile, Sender,
-    Tracker, Transfer, TransferState, incoming::IncomingError, storage::safe_path,
-    text::clean_name,
+    Tracker, Transfer, TransferState, Trust, TrustStore, incoming::IncomingError,
+    storage::safe_path, text::clean_name,
 };
 use localsend::{
     http::{
@@ -70,6 +70,7 @@ impl Peer {
 pub(crate) struct Receiving {
     identity: Identity,
     store: FileStore,
+    trusted: Arc<TrustStore>,
     events: mpsc::UnboundedSender<Event>,
     offers: Mutex<HashMap<String, WaitingOffer>>,
     sessions: Arc<Mutex<HashMap<String, Session>>>,
@@ -96,11 +97,13 @@ impl Receiving {
     pub(crate) fn new(
         identity: Identity,
         store: FileStore,
+        trusted: Arc<TrustStore>,
         events: mpsc::UnboundedSender<Event>,
     ) -> Self {
         Self {
             identity,
             store,
+            trusted,
             events,
             offers: Mutex::default(),
             sessions: Arc::default(),
@@ -148,15 +151,19 @@ impl Receiving {
             })
             .collect();
         names.sort_by(|first, second| first.name.cmp(&second.name));
+        let trust = self
+            .trusted
+            .check(&peer.sender.name, peer.sender.id.as_deref());
         let offer = Offer {
             id: id.clone(),
             sender: peer.sender.clone(),
+            trust,
             files: names,
             total_bytes,
         };
 
         self.offers.lock().insert(
-            id,
+            id.clone(),
             WaitingOffer {
                 peer,
                 files,
@@ -164,7 +171,11 @@ impl Receiving {
                 decision,
             },
         );
-        self.emit(Event::Offer { offer });
+        if trust == Trust::Trusted {
+            self.answer(&id, true);
+        } else {
+            self.emit(Event::Offer { offer });
+        }
     }
 
     /// Accepts or refuses an offer. Returns `false` if it is no longer valid.
@@ -496,6 +507,7 @@ mod tests {
                     kind: DeviceKind::Computer,
                     port: 0,
                     store: FileStore::new(dir.path().join("inbox")),
+                    trusted: Arc::new(TrustStore::load(dir.path()).unwrap()),
                 },
                 sender,
             )

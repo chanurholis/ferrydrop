@@ -55,6 +55,7 @@ toml = "1.2.3"
 tracing = "0.1.45"
 tracing-subscriber = "0.3.24"
 uuid = { version = "1.30.0", features = ["v4"] }
+walkdir = "2.5.1"
 
 [profile.release]
 lto = "thin"

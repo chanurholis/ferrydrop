@@ -69,7 +69,7 @@ pub struct SendArgs {
     #[arg(long, default_value_t = 10, value_name = "SECONDS")]
     pub wait: u64,
 
-    /// The files to send
+    /// The files and folders to send
     #[arg(value_name = "FILE", required_unless_present = "text")]
     pub files: Vec<PathBuf>,
 }

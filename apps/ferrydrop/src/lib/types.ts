@@ -21,9 +21,18 @@ export interface OfferedFile {
   size: number;
 }
 
+/** Whether the user trusts a device. "changed" is another device with the name of a trusted one. */
+export type Trust = "trusted" | "unknown" | "changed";
+
+export interface TrustedDevice {
+  id: string;
+  name: string;
+}
+
 export interface Offer {
   id: string;
   sender: Sender;
+  trust: Trust;
   files: OfferedFile[];
   total_bytes: number;
 }
@@ -67,10 +76,13 @@ export interface Settings {
   download_dir: string;
   port: number;
   keep_running: boolean;
+  visible: boolean;
 }
 
 export interface Overview {
   settings: Settings;
-  port: number;
+  /** `null` while this device is hidden. */
+  port: number | null;
   devices: Device[];
+  trusted: TrustedDevice[];
 }

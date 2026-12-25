@@ -22,9 +22,12 @@ For other Linux systems, download the `.AppImage` file, make it executable and s
 The other device needs the FerryDrop or [LocalSend](https://localsend.org) app, and must be on the same
 network.
 
-- **Send:** drop files on the window or write a text, then select a device.
+- **Send:** drop files or folders on the window or write a text, then select a device.
 - **Receive:** the app asks before it saves files. It keeps running in the tray when you close the window,
   and shows a notification with the buttons Accept and Decline. You can change this in the settings.
+- **Your own devices:** select **Accept files without asking** to trust a device. FerryDrop remembers its
+  certificate, not only its name, and warns you when another device uses the same name.
+- **Hide:** turn off the switch at the top. Other devices cannot find you or send files to you.
 - **From the file manager:** in Thunar, right-click files and select **Send To > FerryDrop**.
 - **Share without an app:** select **Show QR code**, then scan the code with the other device. Its browser
   can download your files and send files back. The connection is not encrypted, so use this only in a
@@ -34,7 +37,7 @@ network.
 
 ```sh
 ferrydrop list                                  # show nearby devices
-ferrydrop send --to "My iPhone" photo.jpg       # send files
+ferrydrop send --to "My iPhone" photo.jpg       # send files or folders
 ferrydrop send --to 192.168.1.20 --text "Hello" # send a text or a link
 ferrydrop receive                               # wait for files, and ask before saving
 ```

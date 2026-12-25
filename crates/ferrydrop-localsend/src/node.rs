@@ -3,12 +3,14 @@
 use std::{
     io,
     net::{IpAddr, SocketAddr},
-    path::PathBuf,
     sync::Arc,
     time::Duration,
 };
 
-use ferrydrop_core::{Device, DeviceKind, Event, FileStore, Identity, text::clean_name};
+use ferrydrop_core::{
+    Device, DeviceKind, Event, FileStore, Identity, TrustStore, outgoing::UnreadableError,
+    text::clean_name,
+};
 use localsend::{
     discovery::{DeviceIdentity, DiscoveryEvent},
     http::{
@@ -58,6 +60,8 @@ pub struct NodeConfig {
     pub port: u16,
     /// Where received files are saved.
     pub store: FileStore,
+    /// The devices that may send files without a question.
+    pub trusted: Arc<TrustStore>,
 }
 
 /// Why something on the network did not work.
@@ -87,13 +91,8 @@ pub enum NodeError {
     #[error("there is nothing to send")]
     NothingToSend,
     /// A file cannot be sent.
-    #[error("cannot read {path}: {source}")]
-    Unreadable {
-        /// The file.
-        path: PathBuf,
-        /// The reason.
-        source: io::Error,
-    },
+    #[error("{0}")]
+    Unreadable(#[from] UnreadableError),
     /// Sending could not start.
     #[error("cannot send: {0}")]
     Send(String),
@@ -158,7 +157,12 @@ impl Node {
             server,
             discovery,
             sending: Sending::new(config.identity.clone(), info, events.clone()),
-            receiving: Receiving::new(config.identity, config.store, events.clone()),
+            receiving: Receiving::new(
+                config.identity,
+                config.store,
+                config.trusted,
+                events.clone(),
+            ),
             events,
             devices: Mutex::default(),
             checking: tokio::sync::Mutex::default(),
@@ -497,6 +501,7 @@ mod tests {
             kind: DeviceKind::Computer,
             port: 0,
             store: FileStore::new(dir.path().join("inbox")),
+            trusted: Arc::new(TrustStore::load(dir.path()).unwrap()),
         };
         (Node::start(config, sender).await.unwrap(), receiver, dir)
     }
@@ -545,6 +550,7 @@ mod tests {
                 kind: DeviceKind::Computer,
                 port: first.port(),
                 store: FileStore::new(dir.path()),
+                trusted: Arc::new(TrustStore::load(dir.path()).unwrap()),
             },
             sender,
         )
