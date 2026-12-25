@@ -55,6 +55,12 @@ whether your browser or file manager may install apps, because this app does not
 To send, open a photo or a file, select **Share**, then **FerryDrop**, and choose a device. To receive,
 keep the app open. Files are saved in **Download/FerryDrop**. A transfer continues when the screen is off.
 
+## iPhone and iPad
+
+There is an app for iOS, but it only runs in the simulator for now. Apps for real devices need a
+membership in the Apple Developer Program. Until then, use the [LocalSend](https://localsend.org) app on
+the iPhone, or share with a browser. Both work with FerryDrop.
+
 ## Use the desktop app
 
 The other device needs the FerryDrop or [LocalSend](https://localsend.org) app, and must be on the same

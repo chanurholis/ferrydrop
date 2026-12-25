@@ -32,7 +32,7 @@ pub enum CommandError {
     NotAWebLink,
     #[cfg(mobile)]
     #[error("{0}")]
-    Phone(#[from] tauri::plugin::mobile::PluginInvokeError),
+    Phone(#[from] crate::phone::PhoneError),
     #[cfg(mobile)]
     #[error("allow access to nearby devices for FerryDrop in the settings of your phone")]
     NoNetworkPermission,
