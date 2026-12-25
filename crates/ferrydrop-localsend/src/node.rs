@@ -3,14 +3,16 @@
 use std::{
     io,
     net::{IpAddr, SocketAddr},
+    path::PathBuf,
     sync::Arc,
     time::Duration,
 };
 
-use ferrydrop_core::{Device, DeviceKind, Event, FileStore, Identity};
+use ferrydrop_core::{Device, DeviceKind, Event, FileStore, Identity, text::clean_name};
 use localsend::{
     discovery::{DeviceIdentity, DiscoveryEvent},
     http::{
+        dto_v2::RegisterDtoV2,
         server::{
             ServerConfigV2, ServerHandle, TlsConfig, start_with_port, v2::ServerEventV2,
             web::WebConfig,
@@ -29,9 +31,10 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    convert::{from_kind, inbound_device, to_device},
+    convert::{from_kind, inbound_device, secure_channel, to_device},
     discovery::Discovery,
     receive::{Peer, Receiving},
+    send::{Content, Package, Sending, Target},
 };
 
 /// How often to check whether devices are still there and whether the network changed.
@@ -77,6 +80,23 @@ pub enum NodeError {
     /// The address belongs to this device.
     #[error("{0} is this device")]
     ThisDevice(String),
+    /// The device left, or was never found.
+    #[error("the device is not nearby any more")]
+    UnknownDevice,
+    /// There are no files and no text.
+    #[error("there is nothing to send")]
+    NothingToSend,
+    /// A file cannot be sent.
+    #[error("cannot read {path}: {source}")]
+    Unreadable {
+        /// The file.
+        path: PathBuf,
+        /// The reason.
+        source: io::Error,
+    },
+    /// Sending could not start.
+    #[error("cannot send: {0}")]
+    Send(String),
 }
 
 /// This device on the network. It finds other devices and is found by them until it is stopped.
@@ -90,6 +110,7 @@ struct Shared {
     server: ServerHandle,
     discovery: Discovery,
     receiving: Receiving,
+    sending: Sending,
     events: mpsc::UnboundedSender<Event>,
     devices: Mutex<Vec<Device>>,
     checking: tokio::sync::Mutex<u32>,
@@ -123,9 +144,20 @@ impl Node {
             discovery_events,
         );
 
+        let info = RegisterDtoV2 {
+            alias: config.name.clone(),
+            version: PROTOCOL_VERSION_V2.to_owned(),
+            device_model: Some(system_name().to_owned()),
+            device_type: Some(from_kind(config.kind)),
+            fingerprint: config.identity.fingerprint().to_owned(),
+            port: server.port(),
+            protocol: ProtocolType::Https,
+            download: false,
+        };
         let shared = Arc::new(Shared {
             server,
             discovery,
+            sending: Sending::new(config.identity.clone(), info, events.clone()),
             receiving: Receiving::new(config.identity, config.store, events.clone()),
             events,
             devices: Mutex::default(),
@@ -182,6 +214,32 @@ impl Node {
         to_device(&found).ok_or_else(no_answer)
     }
 
+    /// Sends files, a text or a link. Returns the id of the transfer. The result is reported as
+    /// events.
+    pub async fn send(
+        &self,
+        device_id: &str,
+        content: Content,
+        pin: Option<String>,
+    ) -> Result<String, NodeError> {
+        // Reading many files can take a while.
+        let package = tokio::task::spawn_blocking(|| Package::new(content))
+            .await
+            .map_err(|error| NodeError::Send(error.to_string()))??;
+
+        let handle = self.shared.discovery.handle().await;
+        let device = handle
+            .and_then(|handle| handle.device_by_fingerprint(device_id))
+            .ok_or(NodeError::UnknownDevice)?;
+        let channel = secure_channel(&device).ok_or(NodeError::UnknownDevice)?;
+        let target = Target {
+            name: clean_name(&device.device.alias),
+            fingerprint: device.device.fingerprint.clone(),
+            channel: channel.clone(),
+        };
+        self.shared.sending.start(target, package, pin)
+    }
+
     /// Accepts or refuses an offer. Returns `false` if the offer is no longer valid.
     pub fn answer(&self, offer_id: &str, accept: bool) -> bool {
         self.shared.receiving.answer(offer_id, accept)
@@ -190,7 +248,8 @@ impl Node {
     /// Stops a transfer. Returns `false` if there is no such transfer.
     pub async fn cancel(&self, transfer_id: &str) -> bool {
         let shared = &self.shared;
-        shared.receiving.cancel(transfer_id, &shared.server).await
+        shared.sending.cancel(transfer_id)
+            || shared.receiving.cancel(transfer_id, &shared.server).await
     }
 
     /// Goes offline.
@@ -249,6 +308,7 @@ impl Shared {
         };
         *count = count.wrapping_add(1);
 
+        self.sending.stop_stalled();
         self.receiving.stop_stalled(&self.server).await;
 
         if self.discovery.follow_network().await {
@@ -297,7 +357,9 @@ impl Shared {
             ServerEventV2::ListenerFailed { error } => {
                 tracing::error!("this device can no longer receive files: {error}");
             }
-            ServerEventV2::CancelReceived { .. } => {}
+            ServerEventV2::CancelReceived { ip, session_id } => {
+                self.sending.cancelled_by(&ip.to_string(), &session_id);
+            }
         }
     }
 

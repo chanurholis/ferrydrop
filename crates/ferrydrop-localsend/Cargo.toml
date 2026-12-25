@@ -12,13 +12,16 @@ publish.workspace = true
 anyhow.workspace = true
 bytes.workspace = true
 ferrydrop-core.workspace = true
+futures-util.workspace = true
 localsend.workspace = true
+mime_guess.workspace = true
 parking_lot.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
