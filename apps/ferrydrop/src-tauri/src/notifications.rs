@@ -85,6 +85,13 @@ fn show(app: &AppHandle, title: &str, body: &str, offer: Option<String>) {
         notification.timeout(Timeout::Never);
     }
 
+    // Windows shows the name and the icon of the program with this identifier. It only knows installed
+    // programs.
+    #[cfg(windows)]
+    if !tauri::is_dev() {
+        notification.app_id(&app.config().identifier);
+    }
+
     let app = app.clone();
     // Waiting for a click blocks, so every notification has its own thread.
     std::thread::spawn(move || {

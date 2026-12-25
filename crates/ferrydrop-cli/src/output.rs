@@ -12,8 +12,10 @@ const MAX_LISTED_FILES: usize = 10;
 #[derive(Serialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Notice<'a> {
-    /// Other devices can send files now.
+    /// This device is online.
     Ready {
+        /// The identity that others see, which they can trust.
+        id: &'a str,
         /// The name that others see.
         name: &'a str,
         /// The port in use.

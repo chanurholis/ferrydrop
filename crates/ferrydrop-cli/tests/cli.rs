@@ -113,7 +113,7 @@ fn writes_json_for_scripts() {
     let last = events(&sent).pop().unwrap();
     assert_eq!(last["event"], "transfer");
     assert_eq!(last["transfer"]["state"], "done");
-    assert_eq!(events(&failed)[0]["event"], "error");
+    assert_eq!(events(&failed).pop().unwrap()["event"], "error");
 }
 
 #[test]

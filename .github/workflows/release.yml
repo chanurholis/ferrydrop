@@ -41,6 +41,8 @@ jobs:
     needs: version
     if: needs.version.outputs.release_created == 'true'
     uses: ./.github/workflows/packages.yml
+    with:
+      systems: all
 
   publish:
     name: Publish
@@ -53,7 +55,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
-          pattern: "{linux,windows,macos,android}-*"
+          pattern: "{linux-*,windows,macos,android}"
           merge-multiple: true
       - name: Add the packages and their checksums to the release
         env:

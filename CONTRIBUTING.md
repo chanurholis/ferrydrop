@@ -78,6 +78,9 @@ request as ready.
   the download buttons use.
 - After each `feat` or `fix` merge, a workflow opens or updates a release pull request with the next
   version and the changelog.
+- Packages for Windows and macOS are not built for every pull request, because that takes long.
+  Before a release, start the **Packages** workflow for all systems on the branch of the release pull
+  request, and check that it passes.
 - To release, merge that pull request. The workflow then creates a tag such as `v0.1.0` and a GitHub
   release.
 

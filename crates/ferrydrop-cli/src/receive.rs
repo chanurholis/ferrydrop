@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 use crate::{
     Outcome,
     args::{Cli, ReceiveArgs},
-    output::{self, Notice, Progress},
+    output::{self, Progress},
     session::Session,
 };
 
@@ -27,8 +27,7 @@ pub async fn run(cli: &Cli, options: &ReceiveArgs) -> anyhow::Result<Outcome> {
     let mut session = Session::start(cli, options.dir.clone()).await?;
     let port = session.node.port();
     if cli.json {
-        let name = &session.name;
-        output::json(&Notice::Ready { name, port })?;
+        output::json(&session.ready())?;
     } else {
         println!(
             "Ready to receive as {:?} on port {port}. Press Ctrl+C to stop.",
