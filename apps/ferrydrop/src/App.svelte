@@ -1,0 +1,180 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+
+  import * as api from "./lib/api";
+  import ActivityList from "./lib/ActivityList.svelte";
+  import DeviceList from "./lib/DeviceList.svelte";
+  import { Draft } from "./lib/draft.svelte";
+  import DraftPanel from "./lib/DraftPanel.svelte";
+  import { t } from "./lib/i18n";
+  import OfferDialog from "./lib/OfferDialog.svelte";
+  import { Session } from "./lib/session.svelte";
+  import SettingsDialog from "./lib/SettingsDialog.svelte";
+  import type { CoreEvent, Device } from "./lib/types";
+
+  const session = new Session();
+  const draft = new Draft();
+
+  let error = $state<string | null>(null);
+  let dragging = $state(false);
+  let settingsOpen = $state(false);
+  let draftPanel: DraftPanel;
+
+  /** Runs an action and shows the problem if it does not work. */
+  async function run<T>(action: () => Promise<T>): Promise<T | undefined> {
+    error = null;
+    try {
+      return await action();
+    } catch (problem) {
+      error = String(problem);
+      return undefined;
+    }
+  }
+
+  function handle(event: CoreEvent): void {
+    session.handle(event);
+    if (event.event === "transfer" && event.transfer.state === "done") {
+      draft.arrived(event.transfer.id);
+    }
+  }
+
+  async function start(): Promise<void> {
+    const overview = await run(api.load);
+    if (overview) {
+      session.start(overview);
+    }
+  }
+
+  async function addFiles(): Promise<void> {
+    const paths = await run(api.pickFiles);
+    if (paths?.length) {
+      draft.addFiles(paths);
+    }
+  }
+
+  async function send(device: Device): Promise<void> {
+    if (draft.isEmpty && draft.kind === "files") {
+      await addFiles();
+    }
+    if (draft.isEmpty) {
+      draftPanel.focus();
+      return;
+    }
+
+    const pin = draft.pin.trim() || null;
+    const id = await run(() =>
+      draft.kind === "files"
+        ? api.sendFiles(device.id, draft.files, pin)
+        : api.sendText(device.id, draft.text, pin),
+    );
+    if (id) {
+      draft.sentAs(id);
+      // A small transfer can end before this app knows its id.
+      if (session.hasArrived(id)) {
+        draft.arrived(id);
+      }
+    }
+  }
+
+  async function answer(id: string, accept: boolean): Promise<void> {
+    session.removeOffer(id);
+    const valid = await run(() => api.answer(id, accept));
+    if (valid === false && accept) {
+      error = t("offer.gone");
+    }
+  }
+
+  onMount(() => {
+    const stops: (() => void)[] = [];
+    let closed = false;
+    const keep = (stop: () => void) => (closed ? stop() : stops.push(stop));
+
+    void (async () => {
+      // Listen first, so that nothing is missed.
+      keep(await api.onCoreEvent(handle));
+      keep(
+        await api.onDrag({
+          over: () => (dragging = true),
+          leave: () => (dragging = false),
+          drop: (paths) => {
+            dragging = false;
+            draft.addFiles(paths);
+          },
+        }),
+      );
+      await start();
+    })();
+
+    return () => {
+      closed = true;
+      stops.forEach((stop) => stop());
+    };
+  });
+</script>
+
+<header>
+  <h1>FerryDrop</h1>
+  {#if session.overview}
+    <p>{t("visibleAs", { name: session.overview.settings.device_name })}</p>
+    <button onclick={() => (settingsOpen = true)}>{t("settings")}</button>
+  {/if}
+</header>
+
+{#if error}
+  <div class="notice error" role="alert">
+    <p>{error}</p>
+    {#if session.overview}
+      <button onclick={() => (error = null)}>{t("close")}</button>
+    {:else}
+      <button onclick={start}>{t("tryAgain")}</button>
+    {/if}
+  </div>
+{/if}
+
+{#if session.overview && session.overview.port !== session.overview.settings.port}
+  <div class="notice" role="status">
+    <p>
+      {t("portInUse", {
+        wanted: session.overview.settings.port,
+        port: session.overview.port,
+      })}
+    </p>
+  </div>
+{/if}
+
+<main>
+  <div class="column">
+    <DraftPanel bind:this={draftPanel} {draft} {addFiles} />
+    <DeviceList
+      devices={session.devices}
+      {send}
+      search={() => run(api.search)}
+      add={(address) => run(() => api.addDevice(address))}
+    />
+  </div>
+  <ActivityList
+    activity={session.activity}
+    cancel={(id) => run(() => api.cancel(id))}
+    showFile={(path) => run(() => api.showFile(path))}
+    openLink={(url) => run(() => api.openLink(url))}
+  />
+</main>
+
+{#if session.offers[0]}
+  {#key session.offers[0].id}
+    <OfferDialog offer={session.offers[0]} {answer} />
+  {/key}
+{/if}
+
+{#if settingsOpen && session.overview}
+  <SettingsDialog
+    settings={session.overview.settings}
+    busy={session.busy}
+    saved={(overview) => session.start(overview)}
+    close={() => (settingsOpen = false)}
+  />
+{/if}
+
+{#if dragging}
+  <div class="drop-hint" aria-hidden="true">{t("dropHere")}</div>
+{/if}

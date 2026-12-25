@@ -34,3 +34,67 @@ jobs:
           name: linux-cli
           path: dist/*.deb
           if-no-files-found: error
+
+  linux-app:
+    name: Linux app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install system libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq --yes libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/ferrydrop/package-lock.json
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+        working-directory: apps/ferrydrop
+      - run: npm run tauri build -- --bundles deb,appimage -- --locked
+        working-directory: apps/ferrydrop
+        env:
+          # The packaging tool is an AppImage, and runners cannot mount those.
+          APPIMAGE_EXTRACT_AND_RUN: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-app
+          path: |
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+
+  linux-app-test:
+    name: Linux app test
+    needs: [linux-cli, linux-app]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          pattern: linux-*
+          merge-multiple: true
+      - name: Install the packages and test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq --yes $(find "$PWD/dist" -name '*.deb') \
+            dbus-daemon imagemagick openbox xdotool xvfb
+      - name: Use the window with the keyboard
+        run: |
+          dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1000x760x24" \
+            sh -c 'openbox & python3 tests/interop/app.py ferrydrop-app ferrydrop screenshots'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+          retention-days: 7

@@ -1,0 +1,71 @@
+<script lang="ts">
+  import { onMount, untrack } from "svelte";
+
+  import { pickFolder, saveSettings } from "./api";
+  import { t } from "./i18n";
+  import type { Overview, Settings } from "./types";
+
+  interface Props {
+    settings: Settings;
+    busy: boolean;
+    saved: (overview: Overview) => void;
+    close: () => void;
+  }
+
+  let { settings, busy, saved, close }: Props = $props();
+
+  let dialog: HTMLDialogElement;
+  let changed = $state(untrack(() => ({ ...settings })));
+  let error = $state<string | null>(null);
+  let saving = $state(false);
+
+  onMount(() => dialog.showModal());
+
+  async function chooseFolder(): Promise<void> {
+    changed.download_dir = (await pickFolder()) ?? changed.download_dir;
+  }
+
+  async function save(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    saving = true;
+    error = null;
+    try {
+      saved(await saveSettings(changed));
+      close();
+    } catch (problem) {
+      error = String(problem);
+    } finally {
+      saving = false;
+    }
+  }
+</script>
+
+<dialog bind:this={dialog} onclose={close} aria-labelledby="settings-title">
+  <h2 id="settings-title">{t("settings")}</h2>
+  <form onsubmit={save}>
+    <label class="field">
+      <span>{t("settings.name")}</span>
+      <input bind:value={changed.device_name} required maxlength="100" autocomplete="off" />
+    </label>
+    <div class="field">
+      <span id="folder-label">{t("settings.folder")}</span>
+      <output aria-labelledby="folder-label">{changed.download_dir}</output>
+      <button type="button" onclick={chooseFolder}>{t("settings.choose")}</button>
+    </div>
+    <label class="field">
+      <span>{t("settings.port")}</span>
+      <input type="number" bind:value={changed.port} required min="1024" max="65535" />
+    </label>
+
+    {#if error}
+      <p class="state failed" role="alert">{error}</p>
+    {/if}
+    {#if busy}
+      <p class="hint">{t("settings.busy")}</p>
+    {/if}
+    <div class="actions end">
+      <button type="button" onclick={() => dialog.close()}>{t("close")}</button>
+      <button class="primary" disabled={busy || saving}>{t("save")}</button>
+    </div>
+  </form>
+</dialog>

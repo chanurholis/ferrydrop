@@ -1,0 +1,183 @@
+//! What the window can ask for.
+
+use std::path::PathBuf;
+
+use ferrydrop_core::{Device, Settings, settings};
+use ferrydrop_localsend::Content;
+use serde::{Serialize, Serializer};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri_plugin_dialog::{DialogExt, FilePath};
+use tokio::sync::oneshot;
+
+use crate::{
+    forward,
+    service::{Overview, Service, ServiceError},
+};
+
+type Result<T> = std::result::Result<T, CommandError>;
+
+/// Why a command did not work. The window gets it as a text.
+#[derive(Debug, thiserror::Error)]
+pub enum CommandError {
+    #[error("{0}")]
+    Service(#[from] ServiceError),
+    #[error("cannot find a folder for the settings: {0}")]
+    NoConfigDir(tauri::Error),
+    #[error("only web links can be opened")]
+    NotAWebLink,
+    #[error("cannot open it: {0}")]
+    Open(#[from] tauri_plugin_opener::Error),
+}
+
+impl Serialize for CommandError {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+/// Goes online. The window calls this when it is ready for events.
+#[tauri::command]
+pub async fn load(app: AppHandle, service: State<'_, Service>) -> Result<Overview> {
+    let config_dir = match settings::default_config_dir() {
+        Some(dir) => dir,
+        None => app
+            .path()
+            .app_config_dir()
+            .map_err(CommandError::NoConfigDir)?,
+    };
+    let overview = service
+        .start(&config_dir, move |event| forward(&app, &event))
+        .await?;
+    Ok(overview)
+}
+
+/// Looks for devices again.
+#[tauri::command]
+pub async fn search(service: State<'_, Service>) -> Result<()> {
+    service.online().await?.node.search().await;
+    Ok(())
+}
+
+/// Adds a device by its IP address.
+#[tauri::command]
+pub async fn add_device(address: String, service: State<'_, Service>) -> Result<Device> {
+    let online = service.online().await?;
+    let device = online.node.add_device(address.trim()).await;
+    Ok(device.map_err(ServiceError::from)?)
+}
+
+/// Lets the user choose files. The list is empty if the user closes the dialog.
+#[tauri::command]
+pub async fn pick_files(window: WebviewWindow) -> Vec<PathBuf> {
+    let (sender, receiver) = oneshot::channel();
+    window.dialog().file().pick_files(move |files| {
+        // The window is gone if this fails.
+        let _ = sender.send(files);
+    });
+    let files = receiver.await.ok().flatten().unwrap_or_default();
+    files.into_iter().filter_map(to_path).collect()
+}
+
+/// Lets the user choose a folder.
+#[tauri::command]
+pub async fn pick_folder(window: WebviewWindow) -> Option<PathBuf> {
+    let (sender, receiver) = oneshot::channel();
+    window.dialog().file().pick_folder(move |folder| {
+        // The window is gone if this fails.
+        let _ = sender.send(folder);
+    });
+    receiver.await.ok().flatten().and_then(to_path)
+}
+
+fn to_path(file: FilePath) -> Option<PathBuf> {
+    file.into_path()
+        .inspect_err(|error| tracing::warn!("a chosen file has no path: {error}"))
+        .ok()
+}
+
+/// Sends files and returns the id of the transfer.
+#[tauri::command]
+pub async fn send_files(
+    device_id: String,
+    paths: Vec<PathBuf>,
+    pin: Option<String>,
+    service: State<'_, Service>,
+) -> Result<String> {
+    send(&service, &device_id, Content::Files(paths), pin).await
+}
+
+/// Sends a text or a link and returns the id of the transfer.
+#[tauri::command]
+pub async fn send_text(
+    device_id: String,
+    text: String,
+    pin: Option<String>,
+    service: State<'_, Service>,
+) -> Result<String> {
+    send(&service, &device_id, Content::Text(text), pin).await
+}
+
+async fn send(
+    service: &Service,
+    device_id: &str,
+    content: Content,
+    pin: Option<String>,
+) -> Result<String> {
+    let online = service.online().await?;
+    let id = online.node.send(device_id, content, pin).await;
+    Ok(id.map_err(ServiceError::from)?)
+}
+
+/// Accepts or refuses an offer. Returns `false` if the sender did not wait.
+#[tauri::command]
+pub async fn answer(offer_id: String, accept: bool, service: State<'_, Service>) -> Result<bool> {
+    Ok(service.online().await?.node.answer(&offer_id, accept))
+}
+
+/// Stops a transfer. Returns `false` if it already ended.
+#[tauri::command]
+pub async fn cancel(transfer_id: String, service: State<'_, Service>) -> Result<bool> {
+    Ok(service.online().await?.node.cancel(&transfer_id).await)
+}
+
+/// Saves the settings and uses them right away.
+#[tauri::command]
+pub async fn save_settings(settings: Settings, service: State<'_, Service>) -> Result<Overview> {
+    Ok(service.change_settings(settings).await?)
+}
+
+/// Shows a received file in the file manager. The file is never opened.
+#[tauri::command]
+pub async fn show_file(path: PathBuf) -> Result<()> {
+    Ok(tauri_plugin_opener::reveal_item_in_dir(path)?)
+}
+
+/// Opens a link in the browser of the user.
+#[tauri::command]
+pub async fn open_link(url: String) -> Result<()> {
+    if !is_web_link(&url) {
+        return Err(CommandError::NotAWebLink);
+    }
+    Ok(tauri_plugin_opener::open_url(url, None::<&str>)?)
+}
+
+/// Other kinds of links can start programs, so they are refused.
+fn is_web_link(url: &str) -> bool {
+    let is_web = url.starts_with("https://") || url.starts_with("http://");
+    is_web && !url.contains(|character: char| character.is_whitespace() || character.is_control())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_web_links_can_be_opened() {
+        assert!(is_web_link("https://example.com/?q=1#top"));
+        assert!(is_web_link("http://192.168.1.20:8080"));
+        assert!(!is_web_link("file:///etc/passwd"));
+        assert!(!is_web_link("javascript:alert(1)"));
+        assert!(!is_web_link("https://example.com --option"));
+        assert!(!is_web_link("example.com"));
+    }
+}

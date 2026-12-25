@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["apps/ferrydrop/src-tauri", "crates/*"]
+# `cargo build` without options does not need the libraries for windows.
+default-members = ["crates/*"]
 exclude = ["vendor"]
 
 [workspace.package]
@@ -31,6 +33,11 @@ rsa = "0.9.10"
 rustls-pki-types = "1.16.0"
 serde = { version = "1.0.230", features = ["derive"] }
 sha2 = "0.11.3"
+tauri = "2.13.1"
+tauri-build = "2.8.1"
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-single-instance = "2.5.5"
 tempfile = "3.27.0"
 thiserror = "2.0.24"
 tokio = { version = "1.55.0", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }

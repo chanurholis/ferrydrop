@@ -2,22 +2,30 @@
 
 Send files, text and links between Linux, iPhone, Mac, Windows and Android. No cloud and no account.
 
-> **Status: early development.** The command line app for Linux works. See the
+> **Status: early development.** The desktop app and the command line app for Linux work. See the
 > [product requirements](docs/PRD.md) for the plan.
 
 ## Install on Ubuntu
 
-Download the `.deb` file from the [releases page](https://github.com/chanurholis/ferrydrop/releases)
-and install it:
+Download the `.deb` files from the [releases page](https://github.com/chanurholis/ferrydrop/releases)
+and install them. You can use one without the other.
 
 ```sh
-sudo apt install ./ferrydrop-cli_*_amd64.deb
+sudo apt install ./FerryDrop_*_amd64.deb     # the desktop app
+sudo apt install ./ferrydrop-cli_*_amd64.deb # the command line app
 ```
 
-## Use the command line
+For other Linux systems, download the `.AppImage` file, make it executable and start it.
+
+## Use the desktop app
 
 The other device needs the FerryDrop or [LocalSend](https://localsend.org) app, and must be on the same
 network.
+
+- **Send:** drop files on the window or write a text, then select a device.
+- **Receive:** keep the app open. It asks before it saves files.
+
+## Use the command line
 
 ```sh
 ferrydrop list                                  # show nearby devices
