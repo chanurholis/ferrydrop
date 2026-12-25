@@ -58,3 +58,30 @@ jobs:
         with:
           persist-credentials: false
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
+  interoperability:
+    name: Works with LocalSend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LOCALSEND_VERSION: 1.19.1
+      LOCALSEND_SHA256: 62a1d957737e3fbaad5dfdff9d8c527f09e05c1164a185cdaa61b8c2602ededa
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --package ferrydrop-cli --locked
+      - name: Download the official LocalSend command line app
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/localsend.tar.gz" \
+            "https://github.com/localsend/localsend/releases/download/v$LOCALSEND_VERSION/LocalSend-CLI-$LOCALSEND_VERSION-linux-x86-64-musl.tar.gz"
+          echo "$LOCALSEND_SHA256  $RUNNER_TEMP/localsend.tar.gz" | sha256sum --check
+          tar --extract --gzip --file "$RUNNER_TEMP/localsend.tar.gz" --directory "$RUNNER_TEMP"
+      - run: python3 tests/interop/localsend.py target/debug/ferrydrop "$RUNNER_TEMP/localsend-cli"
+
+  packages:
+    name: Packages
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    uses: ./.github/workflows/packages.yml
