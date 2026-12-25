@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       systems:
-        description: '"linux", "windows", "macos", "android" or "all"'
+        description: '"linux", "windows", "macos", "android", "ios" or "all"'
         type: string
         default: linux
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
       systems:
         description: The systems to build packages for
         type: choice
-        options: [linux, windows, macos, android, all]
+        options: [linux, windows, macos, android, ios, all]
 
 permissions:
   contents: read
@@ -356,5 +356,43 @@ jobs:
         if: always()
         with:
           name: screenshots-android
+          path: screenshots
+          retention-days: 7
+
+  # Phones only run apps that Apple knows about. Until this project is a member of the Apple Developer
+  # Program, there is only an app for the simulator, and it is not part of "all".
+  ios:
+    name: iOS simulator
+    if: inputs.systems == 'ios'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/ferrydrop/package-lock.json
+      - run: rustup toolchain install && rustup target add aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+        working-directory: apps/ferrydrop
+      - name: Build the app
+        working-directory: apps/ferrydrop
+        run: |
+          npm run tauri ios init -- --ci --skip-targets-install
+          cp src-tauri/icons/ios/*.png src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/
+          npm run tauri ios build -- --ci --debug --target aarch64-sim
+      - run: cargo build --package ferrydrop-cli --locked
+      - name: Send files to the app
+        run: |
+          app=$(find apps/ferrydrop/src-tauri/gen/apple/build -name '*.app' -type d | head -1)
+          python3 tests/interop/ios.py "$app" target/debug/ferrydrop screenshots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots-ios
           path: screenshots
           retention-days: 7

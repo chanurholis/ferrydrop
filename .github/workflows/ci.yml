@@ -110,6 +110,7 @@ jobs:
           echo "$LOCALSEND_SHA256  $RUNNER_TEMP/localsend.tar.gz" | sha256sum --check
           tar --extract --gzip --file "$RUNNER_TEMP/localsend.tar.gz" --directory "$RUNNER_TEMP"
       - run: python3 tests/interop/localsend.py target/debug/ferrydrop "$RUNNER_TEMP/localsend-cli"
+      - run: sudo tests/interop/no_multicast.sh target/debug/ferrydrop
 
   packages:
     name: Packages
