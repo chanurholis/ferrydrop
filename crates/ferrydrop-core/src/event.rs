@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::Device;
+use crate::{Device, Offer, Sender, Transfer};
 
 /// Something that happened while sharing.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -12,5 +12,27 @@ pub enum Event {
     Devices {
         /// All devices that can receive files now.
         devices: Vec<Device>,
+    },
+    /// Another device wants to send files and waits for an answer.
+    Offer {
+        /// What is offered.
+        offer: Offer,
+    },
+    /// The sender took back an offer before it was answered.
+    OfferWithdrawn {
+        /// The offer that is no longer valid.
+        id: String,
+    },
+    /// Another device sent a text or a link.
+    Message {
+        /// Who sent it.
+        sender: Sender,
+        /// The text. It can hold anything, so clean it before showing it in a terminal.
+        text: String,
+    },
+    /// A transfer started, moved forward or ended.
+    Transfer {
+        /// The transfer as it is now.
+        transfer: Transfer,
     },
 }

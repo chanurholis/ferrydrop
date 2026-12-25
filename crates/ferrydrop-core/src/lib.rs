@@ -8,12 +8,14 @@ pub mod identity;
 pub mod settings;
 pub mod storage;
 pub mod text;
+pub mod transfer;
 
 pub use device::{Device, DeviceKind};
 pub use event::Event;
 pub use identity::Identity;
 pub use settings::Settings;
 pub use storage::FileStore;
+pub use transfer::{Direction, Offer, OfferedFile, Sender, Transfer, TransferState};
 
 /// The FerryDrop version. All crates and the app share it.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
