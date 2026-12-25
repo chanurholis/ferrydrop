@@ -36,6 +36,17 @@ pub fn clean_name(name: &str) -> String {
     }
 }
 
+/// Makes a longer text safe to print. Line breaks and tabs are kept.
+pub fn clean_text(text: &str) -> String {
+    text.chars()
+        .map(|character| match character {
+            '\n' | '\t' => character,
+            character if is_misleading(character) => ' ',
+            character => character,
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -44,6 +55,11 @@ mod tests {
     fn removes_characters_that_change_a_terminal() {
         assert_eq!(clean_name("Phone\u{1b}[2J\n"), "Phone [2J");
         assert_eq!(clean_name("Phone\u{202e}enohP"), "Phone enohP");
+    }
+
+    #[test]
+    fn keeps_line_breaks_in_a_text() {
+        assert_eq!(clean_text("one\n\ttwo\u{1b}[2J"), "one\n\ttwo [2J");
     }
 
     #[test]
