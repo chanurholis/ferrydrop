@@ -7,6 +7,8 @@ mod convert;
 mod discovery;
 mod node;
 mod receive;
+mod send;
 mod tracker;
 
 pub use node::{Node, NodeConfig, NodeError};
+pub use send::Content;

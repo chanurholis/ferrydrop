@@ -37,6 +37,16 @@ impl Tracker {
         &self.transfer
     }
 
+    /// The receiver accepted this many files, so the transfer begins now.
+    pub(crate) fn start(&mut self, files: usize, bytes: u64) {
+        self.started = Instant::now();
+        self.active = self.started;
+        self.transfer.state = TransferState::Running;
+        self.transfer.files_total = files;
+        self.transfer.bytes_total = bytes;
+        self.report();
+    }
+
     pub(crate) fn add_bytes(&mut self, count: u64) {
         self.active = Instant::now();
         self.transfer.bytes_done = self.transfer.bytes_done.saturating_add(count);
@@ -60,6 +70,11 @@ impl Tracker {
 
     pub(crate) fn finish(&mut self, state: TransferState) {
         self.transfer.state = state;
+        // A message is delivered without a file transfer, so it was not counted yet.
+        if state == TransferState::Done {
+            self.transfer.files_done = self.transfer.files_total;
+            self.transfer.bytes_done = self.transfer.bytes_total;
+        }
         self.report();
     }
 
