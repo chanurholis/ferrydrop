@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
-use crate::Trust;
+use crate::{Problem, Trust};
 
 /// Another device wants to send files. Nothing is saved until the offer is accepted.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -67,7 +67,7 @@ pub struct Transfer {
     /// Where received files were saved.
     pub saved: Vec<PathBuf>,
     /// Why the transfer failed.
-    pub error: Option<String>,
+    pub error: Option<Problem>,
 }
 
 impl Transfer {

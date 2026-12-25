@@ -9,7 +9,8 @@ use std::{
 
 use bytes::Bytes;
 use ferrydrop_core::{
-    Direction, Event, Identity, LocalFile, Tracker, Transfer, TransferState, outgoing,
+    Direction, Event, Identity, LocalFile, Problem, ProblemKind, Tracker, Transfer, TransferState,
+    outgoing,
 };
 use futures_util::StreamExt;
 use localsend::{
@@ -364,8 +365,7 @@ impl Job {
                 match transfer.stopped_by {
                     StoppedBy::User | StoppedBy::Receiver => TransferState::Cancelled,
                     StoppedBy::Silence => {
-                        let error = "the other device stopped answering".to_owned();
-                        transfer.tracker.file_failed(error);
+                        transfer.tracker.file_failed(Problem::silent());
                         TransferState::Failed
                     }
                     StoppedBy::Nobody => {
@@ -491,19 +491,35 @@ impl Job {
         }
     }
 
-    fn explain(&self, error: &ClientError) -> String {
+    fn explain(&self, error: &ClientError) -> Problem {
         tracing::debug!("sending failed: {error:?}");
-        match error {
+        let (kind, message) = match error {
             ClientError::StatusCode(error) => match error.status {
-                401 if self.pin.is_some() => "the PIN is wrong".to_owned(),
-                401 => "the other device asks for a PIN".to_owned(),
-                409 => "the other device is busy with another transfer".to_owned(),
-                429 => "too many attempts; wait a moment and try again".to_owned(),
-                status => format!("the other device answered with error {status}"),
+                401 if self.pin.is_some() => (ProblemKind::WrongPin, "the PIN is wrong"),
+                401 => (ProblemKind::PinNeeded, "the other device asks for a PIN"),
+                409 => (
+                    ProblemKind::Busy,
+                    "the other device is busy with another transfer",
+                ),
+                429 => (
+                    ProblemKind::TooManyAttempts,
+                    "too many attempts; wait a moment and try again",
+                ),
+                status => {
+                    let message = format!("the other device answered with error {status}");
+                    return Problem::new(ProblemKind::BadAnswer, status, message);
+                }
             },
-            error if error.is_unreachable() => "the other device cannot be reached".to_owned(),
-            error => format!("the connection failed: {error}"),
-        }
+            error if error.is_unreachable() => (
+                ProblemKind::Unreachable,
+                "the other device cannot be reached",
+            ),
+            error => {
+                let message = format!("the connection failed: {error}");
+                return Problem::new(ProblemKind::ConnectionFailed, error, message);
+            }
+        };
+        Problem::new(kind, "", message)
     }
 }
 

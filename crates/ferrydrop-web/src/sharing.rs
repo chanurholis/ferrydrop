@@ -9,7 +9,7 @@ use std::{
 };
 
 use ferrydrop_core::{
-    Event, FileStore, LocalFile, SharingEnd, network,
+    Event, FileStore, LocalFile, Problem, ProblemKind, SharingEnd, network,
     outgoing::{self, UnreadableError},
     text::clean_name,
 };
@@ -73,6 +73,20 @@ pub enum SharingError {
         /// The reason.
         source: io::Error,
     },
+}
+
+impl From<&SharingError> for Problem {
+    fn from(error: &SharingError) -> Self {
+        let (kind, detail) = match error {
+            SharingError::NoNetwork => (ProblemKind::NoNetwork, String::new()),
+            SharingError::Unreadable(error) => return error.into(),
+            SharingError::Read(reason) => (ProblemKind::CannotRead, reason.clone()),
+            SharingError::Listen { port, source } => {
+                (ProblemKind::PortUnavailable, format!("{port}: {source}"))
+            }
+        };
+        Self::new(kind, detail, error)
+    }
 }
 
 /// A link to the page.

@@ -35,7 +35,7 @@ def main() -> None:
         test.receive_with_closed_window()
         test.open_file_from_file_manager()
         test.trust_device_and_receive_folders()
-        test.show_dark_theme()
+        test.show_dark_theme_in_indonesian()
         test.hide_device()
 
 
@@ -194,11 +194,13 @@ class Test:
         search = ["xdotool", "search", "--onlyvisible", "--name", "^FerryDrop$"]
         return subprocess.run(search, capture_output=True, timeout=TIMEOUT).returncode == 0
 
-    def show_dark_theme(self) -> None:
+    def show_dark_theme_in_indonesian(self) -> None:
         self.process.terminate()
         self.process.wait(TIMEOUT)
+        with (self.config / "settings.toml").open("a") as settings:
+            settings.write('language = "indonesian"\n')
         self.process = self.start_app({"GTK_THEME": "Adwaita:dark"})
-        self.screenshot("8-dark")
+        self.screenshot("8-dark-indonesian")
         self.process.terminate()
         self.process.wait(TIMEOUT)
 

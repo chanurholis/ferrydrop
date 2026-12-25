@@ -49,6 +49,8 @@
   "settings.distrust": "Ask again before accepting files from {name}",
   "settings.folder": "Save files to",
   "settings.keepRunning": "Keep receiving when the window is closed",
+  "settings.language": "Language",
+  "settings.language.system": "Same as the system",
   "settings.name": "Name of this device",
   "settings.port": "Port",
   "settings.trusted": "Devices that may send files without asking",

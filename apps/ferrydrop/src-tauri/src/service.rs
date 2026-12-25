@@ -6,13 +6,15 @@ use std::{
 };
 
 use ferrydrop_core::{
-    ConfigFileError, Device, DeviceKind, Event, FileStore, Identity, Settings, TrustStore,
-    TrustedDevice, identity::IdentityError, text::clean_name,
+    ConfigFileError, Device, DeviceKind, Event, FileStore, Identity, Problem, ProblemKind,
+    Settings, TrustStore, TrustedDevice, identity::IdentityError, text::clean_name,
 };
 use ferrydrop_localsend::{Node, NodeConfig, NodeError};
 use ferrydrop_web::{Link, Sharing, SharingConfig, SharingError};
 use serde::Serialize;
 use tokio::sync::{Mutex, RwLock, RwLockReadGuard, mpsc};
+
+use crate::texts;
 
 /// Lower ports are reserved for system services.
 const FIRST_FREE_PORT: u16 = 1024;
@@ -43,6 +45,26 @@ pub enum ServiceError {
     Sharing(#[from] SharingError),
 }
 
+impl From<&ServiceError> for Problem {
+    fn from(error: &ServiceError) -> Self {
+        let (kind, detail) = match error {
+            ServiceError::NotReady => (ProblemKind::NotReady, String::new()),
+            ServiceError::Hidden => (ProblemKind::Hidden, String::new()),
+            ServiceError::NameMissing => (ProblemKind::NameMissing, String::new()),
+            ServiceError::InvalidPort => (
+                ProblemKind::InvalidPort,
+                format!("{FIRST_FREE_PORT}–{}", u16::MAX),
+            ),
+            ServiceError::NotAFolder(path) => (ProblemKind::NotAFolder, path.display().to_string()),
+            ServiceError::Identity(error) => return error.into(),
+            ServiceError::Settings(error) => return error.into(),
+            ServiceError::Node(error) => return error.into(),
+            ServiceError::Sharing(error) => return error.into(),
+        };
+        Self::new(kind, detail, error)
+    }
+}
+
 /// What the window needs to know when it opens.
 #[derive(Clone, Debug, Serialize)]
 pub struct Overview {
@@ -58,6 +80,8 @@ pub struct Overview {
     has_share_sheet: bool,
     /// Phones have fewer choices, for example no folders.
     is_phone: bool,
+    /// The language in use, such as "en".
+    language: &'static str,
 }
 
 /// Values that the system chooses instead of the user, if it does.
@@ -67,6 +91,8 @@ pub struct SystemSettings {
     pub device_name: Option<String>,
     /// The only folder where files can be saved.
     pub download_dir: Option<PathBuf>,
+    /// The language of the system, such as "id-ID".
+    pub language: String,
 }
 
 /// This device, online or not.
@@ -83,6 +109,7 @@ pub struct Online {
     pub settings: Settings,
     pub trusted: Arc<TrustStore>,
     config_dir: PathBuf,
+    system_language: String,
     identity: Identity,
     events: mpsc::UnboundedSender<Event>,
 }
@@ -100,7 +127,9 @@ impl Service {
             return Ok(online.overview());
         }
 
+        let system_language = system.language.clone();
         let settings = system.apply(Settings::load(config_dir)?);
+        texts::use_language(settings.language, &system_language);
         let identity = Identity::load_or_create(config_dir)?;
         let (events, mut receiver) = mpsc::unbounded_channel();
         let trusted = Arc::new(TrustStore::load(config_dir)?);
@@ -116,6 +145,7 @@ impl Service {
             settings,
             trusted,
             config_dir: config_dir.to_owned(),
+            system_language,
             identity,
             events,
         });
@@ -184,6 +214,7 @@ impl Service {
             *guard = Some(previous);
             return Err(error.into());
         }
+        texts::use_language(settings.language, &previous.system_language);
 
         // The old port must be free before it can be used again. If going online fails, the window
         // can call `start` to try again.
@@ -202,6 +233,7 @@ impl Service {
             settings,
             trusted: previous.trusted,
             config_dir: previous.config_dir,
+            system_language: previous.system_language,
             identity: previous.identity,
             events: previous.events,
         });
@@ -237,6 +269,7 @@ impl Online {
             trusted: self.trusted.devices(),
             has_share_sheet: cfg!(target_os = "macos"),
             is_phone: cfg!(mobile),
+            language: texts::in_use().code(),
         }
     }
 }
@@ -377,6 +410,7 @@ mod tests {
         let system = || SystemSettings {
             device_name: Some("Pixel".to_owned()),
             download_dir: Some(PathBuf::from("downloads")),
+            language: String::new(),
         };
         let mut settings = Settings::default();
 

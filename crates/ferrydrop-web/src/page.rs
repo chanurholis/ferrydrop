@@ -1,9 +1,9 @@
 //! Builds the pages.
 
-use crate::sharing::Share;
+use crate::{sharing::Share, texts::Texts};
 
 /// The page with the shared files and the upload button.
-pub(crate) fn files(share: &Share) -> String {
+pub(crate) fn files(share: &Share, texts: &Texts) -> String {
     let base = &share.base;
     let list: String = share
         .files
@@ -20,54 +20,69 @@ pub(crate) fn files(share: &Share) -> String {
     let downloads = if list.is_empty() {
         String::new()
     } else {
-        format!("<section><h2>Download</h2><ul>{list}</ul></section>")
+        format!(
+            "<section><h2>{}</h2><ul>{list}</ul></section>",
+            texts.download
+        )
     };
 
     layout(
         share,
+        texts,
         &format!(
             r#"{downloads}
 <section>
-  <h2>Send to {name}</h2>
-  <label class="button">Choose files<input id="files" type="file" multiple></label>
+  <h2>{send_to} {name}</h2>
+  <label class="button">{choose_files}<input id="files" type="file" multiple></label>
   <ul id="uploads" aria-live="polite"></ul>
 </section>
-<p class="hint">This page is not encrypted. Do not use it on public Wi-Fi.</p>
-<script src="{base}/page.js" data-upload="{base}/upload/"></script>"#,
+<p class="hint">{not_encrypted}</p>
+<script src="{base}/page.js" data-upload="{base}/upload/" data-sent="{sent}" data-failed="{failed}"
+  data-closed="{connection_closed}"></script>"#,
             name = escape(&share.name),
+            send_to = texts.send_to,
+            choose_files = texts.choose_files,
+            not_encrypted = texts.not_encrypted,
+            sent = texts.sent,
+            failed = texts.failed,
+            connection_closed = texts.connection_closed,
         ),
     )
 }
 
 /// The page that asks for the PIN.
-pub(crate) fn pin(share: &Share, wrong: bool) -> String {
+pub(crate) fn pin(share: &Share, texts: &Texts, wrong: bool) -> String {
     let problem = if wrong {
-        "<p role=\"alert\">This PIN is wrong.</p>"
+        format!("<p role=\"alert\">{}</p>", texts.wrong_pin)
     } else {
-        ""
+        String::new()
     };
     layout(
         share,
+        texts,
         &format!(
             r#"<section>
-  <h2>Enter the PIN</h2>
-  <p>It is shown on {name}.</p>
+  <h2>{enter_pin}</h2>
+  <p>{pin_is_shown_on} {name}.</p>
   {problem}
   <form method="post" action="{base}/pin">
     <input name="pin" inputmode="numeric" autocomplete="off" aria-label="PIN" required autofocus>
-    <button class="button">Continue</button>
+    <button class="button">{continue_}</button>
   </form>
 </section>"#,
             name = escape(&share.name),
             base = share.base,
+            enter_pin = texts.enter_pin,
+            pin_is_shown_on = texts.pin_is_shown_on,
+            continue_ = texts.continue_,
         ),
     )
 }
 
-fn layout(share: &Share, content: &str) -> String {
+fn layout(share: &Share, texts: &Texts, content: &str) -> String {
     format!(
         r#"<!doctype html>
-<html lang="en">
+<html lang="{language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -85,6 +100,7 @@ fn layout(share: &Share, content: &str) -> String {
 "#,
         name = escape(&share.name),
         base = share.base,
+        language = texts.language,
     )
 }
 

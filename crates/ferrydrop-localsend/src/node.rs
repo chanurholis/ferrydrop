@@ -8,8 +8,8 @@ use std::{
 };
 
 use ferrydrop_core::{
-    Device, DeviceKind, Event, FileStore, Identity, TrustStore, outgoing::UnreadableError,
-    text::clean_name,
+    Device, DeviceKind, Event, FileStore, Identity, Problem, ProblemKind, TrustStore,
+    outgoing::UnreadableError, text::clean_name,
 };
 use localsend::{
     discovery::{DeviceIdentity, DiscoveryEvent},
@@ -96,6 +96,24 @@ pub enum NodeError {
     /// Sending could not start.
     #[error("cannot send: {0}")]
     Send(String),
+}
+
+impl From<&NodeError> for Problem {
+    fn from(error: &NodeError) -> Self {
+        let (kind, detail) = match error {
+            NodeError::Start { port, reason } => {
+                (ProblemKind::PortUnavailable, format!("{port}: {reason}"))
+            }
+            NodeError::InvalidAddress(address) => (ProblemKind::InvalidAddress, address.clone()),
+            NodeError::NoAnswer(address) => (ProblemKind::NoAnswer, address.clone()),
+            NodeError::ThisDevice(address) => (ProblemKind::ThisDevice, address.clone()),
+            NodeError::UnknownDevice => (ProblemKind::DeviceGone, String::new()),
+            NodeError::NothingToSend => (ProblemKind::NothingToSend, String::new()),
+            NodeError::Unreadable(error) => return error.into(),
+            NodeError::Send(_) => return Self::other(error),
+        };
+        Self::new(kind, detail, error)
+    }
 }
 
 /// This device on the network. It finds other devices and is found by them until it is stopped.

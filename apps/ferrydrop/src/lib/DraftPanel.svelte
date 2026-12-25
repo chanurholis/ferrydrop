@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Draft } from "./draft.svelte";
   import { fileName } from "./format";
-  import { t } from "./i18n";
+  import { t } from "./i18n.svelte";
 
   interface Props {
     draft: Draft;

@@ -2,7 +2,7 @@
   import { onMount, untrack } from "svelte";
 
   import { pickFolder, saveSettings } from "./api";
-  import { t } from "./i18n";
+  import { explain, t } from "./i18n.svelte";
   import type { Overview, Settings, TrustedDevice } from "./types";
 
   interface Props {
@@ -36,7 +36,7 @@
       saved(await saveSettings(changed));
       close();
     } catch (problem) {
-      error = String(problem);
+      error = explain(problem);
     } finally {
       saving = false;
     }
@@ -60,6 +60,14 @@
     <label class="field">
       <span>{t("settings.port")}</span>
       <input type="number" bind:value={changed.port} required min="1024" max="65535" />
+    </label>
+    <label class="field">
+      <span>{t("settings.language")}</span>
+      <select bind:value={changed.language}>
+        <option value="system">{t("settings.language.system")}</option>
+        <option value="english" lang="en">English</option>
+        <option value="indonesian" lang="id">Bahasa Indonesia</option>
+      </select>
     </label>
     {#if !isPhone}
       <label>

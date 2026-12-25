@@ -1,6 +1,6 @@
 <script lang="ts">
   import { formatBytes, formatSeconds, secondsLeft } from "./format";
-  import { countFiles, t } from "./i18n";
+  import { countFiles, explain, t } from "./i18n.svelte";
   import type { Transfer } from "./types";
 
   interface Props {
@@ -32,7 +32,7 @@
       case "cancelled":
         return t("state.cancelled");
       case "failed":
-        return t("state.failed", { reason: transfer.error ?? "" });
+        return t("state.failed", { reason: transfer.error ? explain(transfer.error) : "" });
     }
   });
   const progress = $derived.by(() => {
