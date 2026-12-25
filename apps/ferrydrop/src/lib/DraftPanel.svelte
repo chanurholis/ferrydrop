@@ -6,12 +6,15 @@
   interface Props {
     draft: Draft;
     addFiles: () => Promise<void>;
-    addFolder: () => Promise<void>;
+    /** Phones cannot send folders. */
+    addFolder: (() => Promise<void>) | null;
     /** Opens the share sheet of the system, if it has one. */
     openShareSheet: (() => Promise<unknown>) | null;
   }
 
   let { draft, addFiles, addFolder, openShareSheet }: Props = $props();
+
+  const isPhone = $derived(addFolder === null);
 
   let addButton = $state<HTMLButtonElement>();
   let textInput = $state<HTMLTextAreaElement>();
@@ -41,7 +44,8 @@
       <ul class="files">
         {#each draft.files as path (path)}
           <li>
-            <span title={path}>{fileName(path)}</span>
+            <!-- On a phone, the folder is only a copy that belongs to this app. -->
+            <span title={isPhone ? undefined : path}>{fileName(path)}</span>
             <button
               class="quiet"
               aria-label={t("removeFile", { name: fileName(path) })}
@@ -53,11 +57,13 @@
         {/each}
       </ul>
     {:else}
-      <p class="hint">{t("files.empty")}</p>
+      <p class="hint">{t(isPhone ? "phone.filesEmpty" : "files.empty")}</p>
     {/if}
     <div class="actions">
       <button bind:this={addButton} onclick={addFiles}>{t("addFiles")}</button>
-      <button onclick={addFolder}>{t("addFolder")}</button>
+      {#if addFolder}
+        <button onclick={addFolder}>{t("addFolder")}</button>
+      {/if}
     </div>
   {:else}
     <textarea

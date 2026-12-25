@@ -7,12 +7,16 @@ use ferrydrop_localsend::Content;
 use ferrydrop_web::Link;
 use serde::{Serialize, Serializer};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
-use tauri_plugin_dialog::{DialogExt, FilePath};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 use tokio::sync::oneshot;
 
+#[cfg(mobile)]
+use crate::phone::Phone;
 use crate::{
     forward,
-    service::{Overview, Service, ServiceError},
+    opened::{Inbox, Opened},
+    service::{Overview, Service, ServiceError, SystemSettings},
 };
 
 type Result<T> = std::result::Result<T, CommandError>;
@@ -26,6 +30,12 @@ pub enum CommandError {
     NoConfigDir(tauri::Error),
     #[error("only web links can be opened")]
     NotAWebLink,
+    #[cfg(mobile)]
+    #[error("{0}")]
+    Phone(#[from] tauri::plugin::mobile::PluginInvokeError),
+    #[cfg(mobile)]
+    #[error("allow access to nearby devices for FerryDrop in the settings of your phone")]
+    NoNetworkPermission,
     #[error("cannot open it: {0}")]
     Open(#[from] tauri_plugin_opener::Error),
     #[cfg(target_os = "macos")]
@@ -52,10 +62,32 @@ pub async fn load(app: AppHandle, service: State<'_, Service>) -> Result<Overvie
             .app_config_dir()
             .map_err(CommandError::NoConfigDir)?,
     };
+    let system = system_settings(&app).await?;
     let overview = service
-        .start(&config_dir, move |event| forward(&app, &event))
+        .start(&config_dir, system, move |event| forward(&app, &event))
         .await?;
     Ok(overview)
+}
+
+/// The user chooses everything on a computer.
+#[cfg(desktop)]
+async fn system_settings(_app: &AppHandle) -> Result<SystemSettings> {
+    Ok(SystemSettings::default())
+}
+
+/// Asks the user for permissions, and starts to listen for shared files.
+#[cfg(mobile)]
+async fn system_settings(app: &AppHandle) -> Result<SystemSettings> {
+    let phone = app.state::<Phone>();
+    let details = phone.prepare().await?;
+    if !details.may_use_network {
+        return Err(CommandError::NoNetworkPermission);
+    }
+    phone.watch().await?;
+    Ok(SystemSettings {
+        device_name: Some(details.device_name),
+        download_dir: Some(details.download_dir),
+    })
 }
 
 /// Looks for devices again.
@@ -75,17 +107,32 @@ pub async fn add_device(address: String, service: State<'_, Service>) -> Result<
 
 /// Lets the user choose files. The list is empty if the user closes the dialog.
 #[tauri::command]
-pub async fn pick_files(window: WebviewWindow) -> Vec<PathBuf> {
+pub async fn pick_files(window: WebviewWindow) -> Result<Vec<PathBuf>> {
     let (sender, receiver) = oneshot::channel();
     window.dialog().file().pick_files(move |files| {
         // The window is gone if this fails.
         let _ = sender.send(files);
     });
     let files = receiver.await.ok().flatten().unwrap_or_default();
-    files.into_iter().filter_map(to_path).collect()
+
+    #[cfg(desktop)]
+    return Ok(files.into_iter().filter_map(to_path).collect());
+    #[cfg(mobile)]
+    {
+        let files = files.iter().map(ToString::to_string).collect();
+        Ok(window.state::<Phone>().copy_files(files).await?)
+    }
+}
+
+/// Phones cannot send folders.
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn pick_folder() -> Option<PathBuf> {
+    None
 }
 
 /// Lets the user choose a folder.
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn pick_folder(window: WebviewWindow) -> Option<PathBuf> {
     let (sender, receiver) = oneshot::channel();
@@ -96,7 +143,8 @@ pub async fn pick_folder(window: WebviewWindow) -> Option<PathBuf> {
     receiver.await.ok().flatten().and_then(to_path)
 }
 
-fn to_path(file: FilePath) -> Option<PathBuf> {
+#[cfg(desktop)]
+fn to_path(file: tauri_plugin_dialog::FilePath) -> Option<PathBuf> {
     file.into_path()
         .inspect_err(|error| tracing::warn!("a chosen file has no path: {error}"))
         .ok()
@@ -226,7 +274,15 @@ pub async fn save_settings(settings: Settings, service: State<'_, Service>) -> R
     Ok(service.change_settings(settings).await?)
 }
 
+/// Shows the folder with received files.
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn show_file(app: AppHandle) -> Result<()> {
+    Ok(app.state::<Phone>().show_downloads().await?)
+}
+
 /// Shows a received file in the file manager. The file is never opened.
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn show_file(path: PathBuf) -> Result<()> {
     Ok(tauri_plugin_opener::reveal_item_in_dir(path)?)
@@ -234,23 +290,26 @@ pub async fn show_file(path: PathBuf) -> Result<()> {
 
 /// Opens a link in the browser of the user.
 #[tauri::command]
-pub async fn open_link(url: String) -> Result<()> {
+pub async fn open_link(app: AppHandle, url: String) -> Result<()> {
     if !is_web_link(&url) {
         return Err(CommandError::NotAWebLink);
     }
-    Ok(tauri_plugin_opener::open_url(url, None::<&str>)?)
+    Ok(app.opener().open_url(url, None::<&str>)?)
 }
 
-/// Returns the files that were opened with this app, and forgets them.
+/// Returns everything that other apps opened with this one, and forgets it.
 #[tauri::command]
-pub async fn take_opened_files(app: AppHandle) -> Vec<PathBuf> {
-    #[cfg(desktop)]
-    return app.state::<crate::desktop::OpenedFiles>().take();
+pub async fn take_opened(inbox: State<'_, Inbox>) -> Result<Opened> {
+    Ok(inbox.take())
+}
+
+/// The window does not need these files any more.
+#[tauri::command]
+pub async fn forget_files(app: AppHandle, paths: Vec<PathBuf>) {
     #[cfg(mobile)]
-    {
-        let _ = app;
-        Vec::new()
-    }
+    crate::phone::delete_copies(&app, &paths);
+    #[cfg(desktop)]
+    let _ = (app, paths);
 }
 
 /// Other kinds of links can start programs, so they are refused.

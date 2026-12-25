@@ -86,4 +86,13 @@ export interface Overview {
   devices: Device[];
   trusted: TrustedDevice[];
   has_share_sheet: boolean;
+  is_phone: boolean;
+}
+
+/** What another app opened with this one. */
+export interface Opened {
+  files: string[];
+  text: string | null;
+  /** Why something could not be opened. */
+  error: string | null;
 }

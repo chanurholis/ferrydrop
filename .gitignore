@@ -4,6 +4,7 @@
 # Web interface
 node_modules/
 dist/
+/apps/ferrydrop/src-tauri/gen/schemas/
 
 # Secrets and signing keys
 .env

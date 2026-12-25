@@ -72,6 +72,10 @@ header,
   padding: 0.75rem 1.25rem;
 }
 
+.below-header {
+  padding: 0 1.25rem 0.75rem;
+}
+
 header label {
   color: var(--muted);
   overflow-wrap: anywhere;

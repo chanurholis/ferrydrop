@@ -7,6 +7,7 @@
 
   interface Props {
     settings: Settings;
+    isPhone: boolean;
     busy: boolean;
     trusted: TrustedDevice[];
     setTrusted: (device: TrustedDevice, trusted: boolean) => Promise<void>;
@@ -14,7 +15,7 @@
     close: () => void;
   }
 
-  let { settings, busy, trusted, setTrusted, saved, close }: Props = $props();
+  let { settings, isPhone, busy, trusted, setTrusted, saved, close }: Props = $props();
 
   let dialog: HTMLDialogElement;
   let changed = $state(untrack(() => ({ ...settings })));
@@ -52,16 +53,20 @@
     <div class="field">
       <span id="folder-label">{t("settings.folder")}</span>
       <output aria-labelledby="folder-label">{changed.download_dir}</output>
-      <button type="button" onclick={chooseFolder}>{t("settings.choose")}</button>
+      {#if !isPhone}
+        <button type="button" onclick={chooseFolder}>{t("settings.choose")}</button>
+      {/if}
     </div>
     <label class="field">
       <span>{t("settings.port")}</span>
       <input type="number" bind:value={changed.port} required min="1024" max="65535" />
     </label>
-    <label>
-      <input type="checkbox" bind:checked={changed.keep_running} />
-      {t("settings.keepRunning")}
-    </label>
+    {#if !isPhone}
+      <label>
+        <input type="checkbox" bind:checked={changed.keep_running} />
+        {t("settings.keepRunning")}
+      </label>
+    {/if}
 
     {#if trusted.length > 0}
       <div class="field">

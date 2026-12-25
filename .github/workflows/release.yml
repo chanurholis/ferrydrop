@@ -43,6 +43,7 @@ jobs:
     uses: ./.github/workflows/packages.yml
     with:
       systems: all
+    secrets: inherit
 
   publish:
     name: Publish
