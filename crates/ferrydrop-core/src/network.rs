@@ -6,7 +6,7 @@ use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 const VIRTUAL_INTERFACES: [&str; 6] = ["br-", "docker", "lxc", "podman", "veth", "virbr"];
 
 /// The addresses of this device in its local networks. The most useful one is first.
-pub(crate) fn local_addresses() -> Vec<Ipv4Addr> {
+pub fn local_addresses() -> Vec<Ipv4Addr> {
     let interfaces = if_addrs::get_if_addrs().unwrap_or_else(|error| {
         tracing::warn!("cannot read the network addresses of this device: {error}");
         Vec::new()

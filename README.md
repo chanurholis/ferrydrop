@@ -40,9 +40,11 @@ ferrydrop list                                  # show nearby devices
 ferrydrop send --to "My iPhone" photo.jpg       # send files or folders
 ferrydrop send --to 192.168.1.20 --text "Hello" # send a text or a link
 ferrydrop receive                               # wait for files, and ask before saving
+ferrydrop doctor                                # find out why sharing does not work
 ```
 
-Run `ferrydrop --help` to see all options and exit codes.
+Run `ferrydrop --help` to see all options and exit codes. With `--json`, every command writes one JSON
+object per line, for scripts. The key `event` says what each line is about.
 
 ## How it works
 
@@ -50,12 +52,12 @@ Run `ferrydrop --help` to see all options and exit codes.
 |---|---|---|
 | App to app | FerryDrop or [LocalSend](https://localsend.org) | Any device on the same network |
 | Browser | Nothing. Scan a QR code | Any device on the same network |
-| Native AirDrop | Nothing. Set AirDrop to "Everyone for 10 Minutes" | Linux with a supported Wi-Fi card |
+| Native AirDrop (planned) | Nothing. Set AirDrop to "Everyone for 10 Minutes" | Linux with a supported Wi-Fi card |
 
 ### About AirDrop on Linux
 
-AirDrop uses a special Wi-Fi link that many Wi-Fi cards cannot join on Linux. If your card is not
-supported, you can use a supported USB adapter, or share through the app or the browser instead. The
+FerryDrop cannot use AirDrop on Linux yet. AirDrop uses a special Wi-Fi link that many Wi-Fi cards cannot
+join, so it will need a supported card or USB adapter. Until then, share through the app or the browser. The
 [requirements](docs/PRD.md#3-the-main-technical-limit) explain the details.
 
 ## Roadmap
@@ -64,9 +66,10 @@ supported, you can use a supported USB adapter, or share through the app or the 
 |---|---|
 | 0.1.0 | Linux command line |
 | 0.2.0 | Linux desktop app and browser sharing |
-| 0.3.0 | Native AirDrop on Linux |
+| 0.3.0 | Find connection problems |
 | 0.4.0 | Windows and macOS |
 | 0.5.0 | Android and iOS |
+| Later | Native AirDrop on Linux, with a supported USB adapter |
 | 1.0.0 | Stable release |
 
 ## Contributing

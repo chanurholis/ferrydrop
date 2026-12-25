@@ -12,7 +12,6 @@ publish.workspace = true
 axum.workspace = true
 ferrydrop-core.workspace = true
 futures-util.workspace = true
-if-addrs.workspace = true
 mime_guess.workspace = true
 parking_lot.workspace = true
 percent-encoding.workspace = true

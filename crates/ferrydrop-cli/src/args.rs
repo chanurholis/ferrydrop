@@ -26,6 +26,10 @@ pub struct Cli {
     #[arg(long, global = true, value_name = "FOLDER")]
     pub config_dir: Option<PathBuf>,
 
+    /// Write one JSON object per line, for scripts
+    #[arg(long, global = true)]
+    pub json: bool,
+
     /// What to do
     #[command(subcommand)]
     pub command: Command,
@@ -40,6 +44,8 @@ pub enum Command {
     Send(SendArgs),
     /// Wait for files from other devices
     Receive(ReceiveArgs),
+    /// Check the network, the firewall and the Wi-Fi card
+    Doctor,
 }
 
 /// Options of `ferrydrop list`.

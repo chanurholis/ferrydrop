@@ -7,6 +7,7 @@ pub mod device;
 pub mod event;
 pub mod identity;
 pub mod incoming;
+pub mod network;
 pub mod outgoing;
 pub mod settings;
 pub mod storage;

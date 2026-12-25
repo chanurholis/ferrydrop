@@ -9,7 +9,7 @@ use std::{
 };
 
 use ferrydrop_core::{
-    Event, FileStore, LocalFile, SharingEnd,
+    Event, FileStore, LocalFile, SharingEnd, network,
     outgoing::{self, UnreadableError},
     text::clean_name,
 };
@@ -23,7 +23,7 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::{address::local_addresses, server};
+use crate::server;
 
 /// Close the page when nobody used it for this long.
 pub(crate) const UNUSED_AFTER: Duration = Duration::from_secs(10 * 60);
@@ -115,7 +115,7 @@ impl Sharing {
         config: SharingConfig,
         events: mpsc::UnboundedSender<Event>,
     ) -> Result<Self, SharingError> {
-        let addresses = local_addresses();
+        let addresses = network::local_addresses();
         if addresses.is_empty() {
             return Err(SharingError::NoNetwork);
         }

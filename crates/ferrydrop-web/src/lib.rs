@@ -4,7 +4,6 @@
 //! upload its own. The page uses plain HTTP, because browsers reject certificates that no authority
 //! signed. Everyone who can read the traffic of the network can therefore see the files.
 
-mod address;
 mod page;
 mod server;
 mod sharing;
