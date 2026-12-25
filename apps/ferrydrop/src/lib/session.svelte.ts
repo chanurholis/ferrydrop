@@ -1,4 +1,13 @@
-import type { CoreEvent, Device, Link, Offer, Overview, SharingEnd, Transfer } from "./types";
+import type {
+  CoreEvent,
+  Device,
+  Link,
+  Offer,
+  Overview,
+  SharingEnd,
+  Transfer,
+  TrustedDevice,
+} from "./types";
 
 export type Activity =
   | { kind: "transfer"; id: string; transfer: Transfer }
@@ -12,6 +21,7 @@ export class Session {
   overview = $state<Overview | null>(null);
   devices = $state<Device[]>([]);
   offers = $state<Offer[]>([]);
+  trusted = $state<TrustedDevice[]>([]);
   /** Transfers and messages, newest first. */
   activity = $state<Activity[]>([]);
 
@@ -33,6 +43,7 @@ export class Session {
   start(overview: Overview): void {
     this.overview = overview;
     this.devices = overview.devices;
+    this.trusted = overview.trusted;
     this.offers = [];
   }
 

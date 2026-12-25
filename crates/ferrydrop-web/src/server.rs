@@ -182,7 +182,9 @@ async fn download(
         })
         .take_until(share.closed.clone().cancelled_owned());
 
-    let name = utf8_percent_encode(&file.name, NON_ALPHANUMERIC);
+    // Browsers save every file in the same folder.
+    let name = file.name.rsplit('/').next().unwrap_or_default();
+    let name = utf8_percent_encode(name, NON_ALPHANUMERIC);
     let headers = [
         (CONTENT_LENGTH, size.to_string()),
         (

@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use ferrydrop_core::{Device, Settings, settings};
+use ferrydrop_core::{Device, Settings, TrustedDevice, settings};
 use ferrydrop_localsend::Content;
 use ferrydrop_web::Link;
 use serde::{Serialize, Serializer};
@@ -55,7 +55,7 @@ pub async fn load(app: AppHandle, service: State<'_, Service>) -> Result<Overvie
 /// Looks for devices again.
 #[tauri::command]
 pub async fn search(service: State<'_, Service>) -> Result<()> {
-    service.online().await?.node.search().await;
+    service.online().await?.node()?.search().await;
     Ok(())
 }
 
@@ -63,7 +63,7 @@ pub async fn search(service: State<'_, Service>) -> Result<()> {
 #[tauri::command]
 pub async fn add_device(address: String, service: State<'_, Service>) -> Result<Device> {
     let online = service.online().await?;
-    let device = online.node.add_device(address.trim()).await;
+    let device = online.node()?.add_device(address.trim()).await;
     Ok(device.map_err(ServiceError::from)?)
 }
 
@@ -125,7 +125,7 @@ async fn send(
     pin: Option<String>,
 ) -> Result<String> {
     let online = service.online().await?;
-    let id = online.node.send(device_id, content, pin).await;
+    let id = online.node()?.send(device_id, content, pin).await;
     Ok(id.map_err(ServiceError::from)?)
 }
 
@@ -141,13 +141,35 @@ pub async fn answer(
     crate::notifications::dismiss(&app, &offer_id, "FerryDrop");
     #[cfg(mobile)]
     let _ = app;
-    Ok(service.online().await?.node.answer(&offer_id, accept))
+    Ok(service.online().await?.node()?.answer(&offer_id, accept))
+}
+
+/// Accepts files from a device without a question from now on. Returns all trusted devices.
+#[tauri::command]
+pub async fn trust_device(
+    device: TrustedDevice,
+    service: State<'_, Service>,
+) -> Result<Vec<TrustedDevice>> {
+    let online = service.online().await?;
+    online.trusted.add(device).map_err(ServiceError::from)?;
+    Ok(online.trusted.devices())
+}
+
+/// Asks again before files from this device are saved. Returns all trusted devices.
+#[tauri::command]
+pub async fn distrust_device(
+    id: String,
+    service: State<'_, Service>,
+) -> Result<Vec<TrustedDevice>> {
+    let online = service.online().await?;
+    online.trusted.remove(&id).map_err(ServiceError::from)?;
+    Ok(online.trusted.devices())
 }
 
 /// Stops a transfer. Returns `false` if it already ended.
 #[tauri::command]
 pub async fn cancel(transfer_id: String, service: State<'_, Service>) -> Result<bool> {
-    Ok(service.online().await?.node.cancel(&transfer_id).await)
+    Ok(service.online().await?.node()?.cancel(&transfer_id).await)
 }
 
 /// Opens a page for devices that only have a browser, and returns the links to it.

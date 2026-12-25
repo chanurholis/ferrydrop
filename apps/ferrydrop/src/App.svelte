@@ -11,7 +11,7 @@
   import { Session } from "./lib/session.svelte";
   import SettingsDialog from "./lib/SettingsDialog.svelte";
   import SharingPanel from "./lib/SharingPanel.svelte";
-  import type { CoreEvent, Device } from "./lib/types";
+  import type { CoreEvent, Device, TrustedDevice } from "./lib/types";
 
   const session = new Session();
   const draft = new Draft();
@@ -43,6 +43,13 @@
     const overview = await run(api.load);
     if (overview) {
       session.start(overview);
+    }
+  }
+
+  async function addFolder(): Promise<void> {
+    const path = await run(api.pickFolder);
+    if (path) {
+      draft.addFiles([path]);
     }
   }
 
@@ -93,6 +100,23 @@
     }
   }
 
+  /** Changes whether files from a device are accepted without a question. */
+  async function setTrusted(device: TrustedDevice, trusted: boolean): Promise<void> {
+    const { id, name } = device;
+    const all = await run(() => (trusted ? api.trustDevice({ id, name }) : api.distrustDevice(id)));
+    session.trusted = all ?? session.trusted;
+  }
+
+  async function setVisible(visible: boolean): Promise<void> {
+    const settings = session.overview?.settings;
+    if (settings) {
+      const overview = await run(() => api.saveSettings({ ...settings, visible }));
+      if (overview) {
+        session.start(overview);
+      }
+    }
+  }
+
   async function answer(id: string, accept: boolean): Promise<void> {
     session.removeOffer(id);
     const valid = await run(() => api.answer(id, accept));
@@ -134,7 +158,16 @@
 <header>
   <h1>FerryDrop</h1>
   {#if session.overview}
-    <p>{t("visibleAs", { name: session.overview.settings.device_name })}</p>
+    <label>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={session.overview.settings.visible}
+        disabled={session.busy}
+        onchange={(event) => setVisible(event.currentTarget.checked)}
+      />
+      {t("visibleAs", { name: session.overview.settings.device_name })}
+    </label>
     <button onclick={() => (settingsOpen = true)}>{t("settings")}</button>
   {/if}
 </header>
@@ -150,7 +183,7 @@
   </div>
 {/if}
 
-{#if session.overview && session.overview.port !== session.overview.settings.port}
+{#if session.overview?.port && session.overview.port !== session.overview.settings.port}
   <div class="notice" role="status">
     <p>
       {t("portInUse", {
@@ -163,9 +196,12 @@
 
 <main>
   <div class="column">
-    <DraftPanel bind:this={draftPanel} {draft} {addFiles} />
+    <DraftPanel bind:this={draftPanel} {draft} {addFiles} {addFolder} />
     <DeviceList
+      visible={session.overview?.settings.visible ?? true}
       devices={session.devices}
+      trusted={session.trusted}
+      {setTrusted}
       {send}
       search={() => run(api.search)}
       add={(address) => run(() => api.addDevice(address))}
@@ -187,7 +223,7 @@
 
 {#if session.offers[0]}
   {#key session.offers[0].id}
-    <OfferDialog offer={session.offers[0]} {answer} />
+    <OfferDialog offer={session.offers[0]} {answer} {setTrusted} />
   {/key}
 {/if}
 
@@ -195,6 +231,8 @@
   <SettingsDialog
     settings={session.overview.settings}
     busy={session.busy}
+    trusted={session.trusted}
+    {setTrusted}
     saved={(overview) => session.start(overview)}
     close={() => (settingsOpen = false)}
   />

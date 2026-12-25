@@ -2,14 +2,15 @@
 
 use std::{
     collections::HashMap,
-    fs, io,
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
 };
 
 use bytes::Bytes;
-use ferrydrop_core::{Direction, Event, Identity, Tracker, Transfer, TransferState};
+use ferrydrop_core::{
+    Direction, Event, Identity, LocalFile, Tracker, Transfer, TransferState, outgoing,
+};
 use futures_util::StreamExt;
 use localsend::{
     discovery::HttpChannel,
@@ -36,7 +37,7 @@ const CANCEL_TIMEOUT: Duration = Duration::from_secs(1);
 /// What to send.
 #[derive(Clone, Debug)]
 pub enum Content {
-    /// Files on this device.
+    /// Files and folders on this device.
     Files(Vec<PathBuf>),
     /// A text or a link.
     Text(String),
@@ -96,8 +97,8 @@ impl Package {
         };
         match content {
             Content::Files(paths) => {
-                for path in paths {
-                    package.add_file(path)?;
+                for file in outgoing::collect(paths)? {
+                    package.add_file(file);
                 }
             }
             Content::Text(text) => package.add_text(text),
@@ -109,36 +110,19 @@ impl Package {
         Ok(package)
     }
 
-    fn add_file(&mut self, path: PathBuf) -> Result<(), NodeError> {
-        let unreadable = |source: io::Error| NodeError::Unreadable {
-            path: path.clone(),
-            source,
-        };
-
-        let metadata = fs::metadata(&path).map_err(unreadable)?;
-        if !metadata.is_file() {
-            return Err(unreadable(io::Error::other("it is not a file")));
-        }
-        // Finds missing permissions now, instead of in the middle of the transfer.
-        fs::File::open(&path).map_err(unreadable)?;
-
-        let name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+    fn add_file(&mut self, file: LocalFile) {
         self.add(
             FileDto {
                 id: Uuid::new_v4().to_string(),
-                file_name: name,
-                size: metadata.len(),
-                file_type: file_type(&path),
+                file_name: file.name,
+                size: file.size,
+                file_type: file_type(&file.path),
                 sha256: None,
                 preview: None,
-                metadata: FileMetadata::from_fs_metadata(&metadata),
+                metadata: FileMetadata::from_path(&file.path),
             },
-            FileContent::Path(path),
+            FileContent::Path(file.path),
         );
-        Ok(())
     }
 
     fn add_text(&mut self, text: String) {
@@ -506,15 +490,17 @@ fn file_type(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Instant;
+    use std::{fs, time::Instant};
 
-    use ferrydrop_core::{DeviceKind, FileStore};
+    use ferrydrop_core::{DeviceKind, FileStore, Trust, TrustStore, TrustedDevice};
 
     use super::*;
     use crate::{Node, NodeConfig};
 
     struct Side {
         node: Node,
+        id: String,
+        trusted: Arc<TrustStore>,
         events: mpsc::UnboundedReceiver<Event>,
         dir: tempfile::TempDir,
     }
@@ -529,8 +515,12 @@ mod tests {
                 kind: DeviceKind::Computer,
                 port: 0,
                 store: FileStore::new(dir.path().join("inbox")),
+                trusted: Arc::new(TrustStore::load(dir.path()).unwrap()),
             };
+            let trusted = Arc::clone(&config.trusted);
             Self {
+                trusted,
+                id: config.identity.fingerprint().to_owned(),
                 node: Node::start(config, sender).await.unwrap(),
                 events,
                 dir,
@@ -619,6 +609,60 @@ mod tests {
         assert!(fs::read(inbox.join("big.bin")).unwrap() == big);
         assert_eq!(fs::read(inbox.join("empty.txt")).unwrap(), b"");
         assert_eq!(fs::read(inbox.join("foto é.txt")).unwrap(), b"hello");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sends_a_folder_with_its_structure() {
+        let (mut desk, mut phone, id) = pair().await;
+        let folder = desk.dir.path().join("photos");
+        fs::create_dir_all(folder.join("2026")).unwrap();
+        fs::write(folder.join("2026").join("a.jpg"), "a").unwrap();
+        fs::write(folder.join("b.jpg"), "bb").unwrap();
+
+        let content = Content::Files(vec![folder]);
+        desk.node.send(&id, content, None).await.unwrap();
+        phone.answer(true).await;
+
+        assert_eq!(desk.finished().await.state, TransferState::Done);
+        let received = phone.dir.path().join("inbox").join("photos");
+        assert_eq!(fs::read(received.join("2026").join("a.jpg")).unwrap(), b"a");
+        assert_eq!(fs::read(received.join("b.jpg")).unwrap(), b"bb");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_trusted_device_does_not_need_an_answer() {
+        let (mut desk, mut phone, id) = pair().await;
+        let trusted = TrustedDevice {
+            id: desk.id.clone(),
+            name: "Desk".to_owned(),
+        };
+        phone.trusted.add(trusted).unwrap();
+
+        let content = Content::Files(vec![desk.file("a.txt", b"hello")]);
+        desk.node.send(&id, content, None).await.unwrap();
+
+        assert_eq!(desk.finished().await.state, TransferState::Done);
+        assert_eq!(phone.finished().await.saved.len(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn warns_about_another_device_with_a_trusted_name() {
+        let (desk, mut phone, id) = pair().await;
+        let trusted = TrustedDevice {
+            id: "OTHER".to_owned(),
+            name: "Desk".to_owned(),
+        };
+        phone.trusted.add(trusted).unwrap();
+
+        let content = Content::Files(vec![desk.file("a.txt", b"hello")]);
+        desk.node.send(&id, content, None).await.unwrap();
+
+        loop {
+            if let Event::Offer { offer } = phone.next().await {
+                assert_eq!(offer.trust, Trust::Changed);
+                break;
+            }
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -736,7 +780,7 @@ mod tests {
 
         assert!(matches!(
             desk.node.send(&id, missing, None).await,
-            Err(NodeError::Unreadable { .. })
+            Err(NodeError::Unreadable(_))
         ));
         assert!(matches!(
             desk.node.send(&id, empty, None).await,

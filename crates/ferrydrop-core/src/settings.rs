@@ -1,39 +1,16 @@
 //! User settings, kept in a TOML file that people can edit by hand.
 
-use std::{
-    fs,
-    io::{self, Write},
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use directories::{ProjectDirs, UserDirs};
 use serde::{Deserialize, Serialize};
+
+use crate::config_file::{self, ConfigFileError};
 
 const FILE_NAME: &str = "settings.toml";
 
 /// The port that LocalSend devices use by default.
 pub const DEFAULT_PORT: u16 = 53317;
-
-/// Why the settings could not be loaded or saved.
-#[derive(Debug, thiserror::Error)]
-pub enum SettingsError {
-    /// The settings file could not be read or written.
-    #[error("cannot access the settings file {path}")]
-    File {
-        /// The file that failed.
-        path: PathBuf,
-        /// The reason.
-        source: io::Error,
-    },
-    /// The settings file has a mistake in it.
-    #[error("the settings file {path} is not valid: {message}")]
-    Invalid {
-        /// The file with the mistake.
-        path: PathBuf,
-        /// What is wrong.
-        message: String,
-    },
-}
 
 /// What the user can change.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +24,8 @@ pub struct Settings {
     pub port: u16,
     /// Whether the app keeps receiving after its window was closed.
     pub keep_running: bool,
+    /// Whether other devices can find this one and send files to it.
+    pub visible: bool,
 }
 
 impl Default for Settings {
@@ -61,38 +40,20 @@ impl Default for Settings {
             download_dir: default_download_dir(),
             port: DEFAULT_PORT,
             keep_running: true,
+            visible: true,
         }
     }
 }
 
 impl Settings {
     /// Loads the settings from `dir`. Missing values, or a missing file, use the defaults.
-    pub fn load(dir: &Path) -> Result<Self, SettingsError> {
-        let path = dir.join(FILE_NAME);
-        match fs::read_to_string(&path) {
-            Ok(text) => toml::from_str(&text).map_err(|error| SettingsError::Invalid {
-                path,
-                message: error.message().to_owned(),
-            }),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(source) => Err(SettingsError::File { path, source }),
-        }
+    pub fn load(dir: &Path) -> Result<Self, ConfigFileError> {
+        config_file::load(dir, FILE_NAME)
     }
 
     /// Saves the settings to `dir`. A crash while saving leaves the old file in place.
-    pub fn save(&self, dir: &Path) -> Result<(), SettingsError> {
-        let path = dir.join(FILE_NAME);
-        self.write(dir, &path)
-            .map_err(|source| SettingsError::File { path, source })
-    }
-
-    fn write(&self, dir: &Path, path: &Path) -> io::Result<()> {
-        let text = toml::to_string_pretty(self).map_err(io::Error::other)?;
-        fs::create_dir_all(dir)?;
-        let mut file = tempfile::NamedTempFile::new_in(dir)?;
-        file.write_all(text.as_bytes())?;
-        file.persist(path)?;
-        Ok(())
+    pub fn save(&self, dir: &Path) -> Result<(), ConfigFileError> {
+        config_file::save(dir, FILE_NAME, self)
     }
 }
 
@@ -112,6 +73,8 @@ fn default_download_dir() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]
@@ -129,6 +92,7 @@ mod tests {
             download_dir: PathBuf::from("inbox"),
             port: 40000,
             keep_running: false,
+            visible: false,
         };
 
         settings.save(dir.path()).unwrap();
@@ -154,6 +118,6 @@ mod tests {
 
         let result = Settings::load(dir.path());
 
-        assert!(matches!(result, Err(SettingsError::Invalid { .. })));
+        assert!(matches!(result, Err(ConfigFileError::Invalid { .. })));
     }
 }

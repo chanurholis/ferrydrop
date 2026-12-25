@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
+use crate::Trust;
+
 /// Another device wants to send files. Nothing is saved until the offer is accepted.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Offer {
@@ -11,6 +13,8 @@ pub struct Offer {
     pub id: String,
     /// Who wants to send.
     pub sender: Sender,
+    /// What is known about the sender. Offers from trusted devices are accepted without a question.
+    pub trust: Trust,
     /// What they want to send.
     pub files: Vec<OfferedFile>,
     /// The size of all files together.

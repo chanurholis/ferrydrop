@@ -6,6 +6,7 @@ import type { Offer, Transfer } from "./types";
 const offer: Offer = {
   id: "offer",
   sender: { name: "Phone", id: null, address: "192.168.1.20" },
+  trust: "unknown",
   files: [{ name: "a.txt", size: 5 }],
   total_bytes: 5,
 };

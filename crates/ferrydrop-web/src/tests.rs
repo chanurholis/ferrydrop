@@ -293,7 +293,7 @@ async fn explains_which_file_cannot_be_shared() {
 
     let result = Sharing::start_at(config, sender, &[Ipv4Addr::LOCALHOST], UNUSED_AFTER).await;
 
-    assert!(matches!(result, Err(SharingError::Unreadable { .. })));
+    assert!(matches!(result, Err(SharingError::Unreadable(_))));
 }
 
 #[tokio::test]

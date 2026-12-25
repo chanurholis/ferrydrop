@@ -6,9 +6,10 @@
   interface Props {
     draft: Draft;
     addFiles: () => Promise<void>;
+    addFolder: () => Promise<void>;
   }
 
-  let { draft, addFiles }: Props = $props();
+  let { draft, addFiles, addFolder }: Props = $props();
 
   let addButton = $state<HTMLButtonElement>();
   let textInput = $state<HTMLTextAreaElement>();
@@ -52,7 +53,10 @@
     {:else}
       <p class="hint">{t("files.empty")}</p>
     {/if}
-    <button bind:this={addButton} onclick={addFiles}>{t("addFiles")}</button>
+    <div class="actions">
+      <button bind:this={addButton} onclick={addFiles}>{t("addFiles")}</button>
+      <button onclick={addFolder}>{t("addFolder")}</button>
+    </div>
   {:else}
     <textarea
       bind:this={textInput}

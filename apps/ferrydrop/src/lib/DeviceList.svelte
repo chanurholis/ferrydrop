@@ -1,15 +1,18 @@
 <script lang="ts">
   import { t } from "./i18n";
-  import type { Device, DeviceKind } from "./types";
+  import type { Device, DeviceKind, TrustedDevice } from "./types";
 
   interface Props {
+    visible: boolean;
     devices: Device[];
+    trusted: TrustedDevice[];
+    setTrusted: (device: TrustedDevice, trusted: boolean) => Promise<void>;
     send: (device: Device) => Promise<void>;
     search: () => Promise<unknown>;
     add: (address: string) => Promise<unknown>;
   }
 
-  let { devices, send, search, add }: Props = $props();
+  let { visible, devices, trusted, setTrusted, send, search, add }: Props = $props();
 
   let address = $state("");
   let searching = $state(false);
@@ -41,7 +44,9 @@
 <section aria-labelledby="devices-title">
   <div class="title">
     <h2 id="devices-title">{t("devices")}</h2>
-    <button class="quiet" onclick={searchAgain} disabled={searching}>{t("search")}</button>
+    <button class="quiet" onclick={searchAgain} disabled={searching || !visible}>
+      {t("search")}
+    </button>
   </div>
 
   <div aria-live="polite">
@@ -54,11 +59,19 @@
               <strong>{device.name}</strong>
               <span>{device.model ?? t(kinds[device.kind])} · {device.address}</span>
             </button>
+            <label>
+              <input
+                type="checkbox"
+                checked={trusted.some(({ id }) => id === device.id)}
+                onchange={(event) => setTrusted(device, event.currentTarget.checked)}
+              />
+              {t("trust")}
+            </label>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="hint">{t("devices.empty")}</p>
+      <p class="hint">{visible ? t("devices.empty") : t("devices.hidden")}</p>
     {/if}
   </div>
 

@@ -67,6 +67,8 @@ pub fn run() -> ExitCode {
             commands::send_text,
             commands::answer,
             commands::cancel,
+            commands::trust_device,
+            commands::distrust_device,
             commands::start_sharing,
             commands::stop_sharing,
             commands::save_settings,

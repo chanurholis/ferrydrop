@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, TauriEvent } from "@tauri-apps/api/event";
 
-import type { CoreEvent, Device, Link, Overview, Settings } from "./types";
+import type { CoreEvent, Device, Link, Overview, Settings, TrustedDevice } from "./types";
 
 export const load = () => invoke<Overview>("load");
 export const search = () => invoke<void>("search");
@@ -15,6 +15,9 @@ export const sendText = (deviceId: string, text: string, pin: string | null) =>
 export const answer = (offerId: string, accept: boolean) =>
   invoke<boolean>("answer", { offerId, accept });
 export const cancel = (transferId: string) => invoke<boolean>("cancel", { transferId });
+export const trustDevice = (device: TrustedDevice) =>
+  invoke<TrustedDevice[]>("trust_device", { device });
+export const distrustDevice = (id: string) => invoke<TrustedDevice[]>("distrust_device", { id });
 export const startSharing = (paths: string[], pin: string | null) =>
   invoke<Link[]>("start_sharing", { paths, pin });
 export const stopSharing = () => invoke<void>("stop_sharing");
