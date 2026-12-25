@@ -3,6 +3,8 @@
   --background: #f5f6f8;
   --surface: #ffffff;
   --border: #c9ced6;
+  /* Darker, so that everyone can see where to click or type. */
+  --control-border: #808a96;
   --text: #1b1f24;
   --muted: #59626e;
   --accent: #0b63ce;
@@ -19,6 +21,7 @@
     --background: #15181c;
     --surface: #1f2429;
     --border: #414a55;
+    --control-border: #707c89;
     --text: #e8ebef;
     --muted: #a4adb8;
     --accent: #7fb4ff;
@@ -138,7 +141,7 @@ button {
   justify-self: start;
   min-height: 2.25rem;
   padding: 0.3rem 0.9rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--surface);
   cursor: pointer;
@@ -175,7 +178,7 @@ textarea {
   width: 100%;
   min-width: 0;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--background);
 }

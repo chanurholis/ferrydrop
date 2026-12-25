@@ -62,6 +62,7 @@
             <label>
               <input
                 type="checkbox"
+                aria-label={`${t("trust")}: ${device.name}`}
                 checked={trusted.some(({ id }) => id === device.id)}
                 onchange={(event) => setTrusted(device, event.currentTarget.checked)}
               />

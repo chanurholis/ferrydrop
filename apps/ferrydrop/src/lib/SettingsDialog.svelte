@@ -34,7 +34,7 @@
     error = null;
     try {
       saved(await saveSettings(changed));
-      close();
+      dialog.close();
     } catch (problem) {
       error = explain(problem);
     } finally {

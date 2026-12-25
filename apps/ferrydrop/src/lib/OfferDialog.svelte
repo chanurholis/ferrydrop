@@ -25,13 +25,19 @@
     if (trust && id) {
       await setTrusted({ id, name }, true);
     }
-    await answer(offer.id, true);
+    await finish(true);
+  }
+
+  /** Closing the dialog first gives the focus back to where the user was. */
+  async function finish(accept: boolean): Promise<void> {
+    dialog.close();
+    await answer(offer.id, accept);
   }
 
   /** Closing the dialog with the Escape key declines the offer. */
   function decline(event: Event): void {
     event.preventDefault();
-    void answer(offer.id, false);
+    void finish(false);
   }
 </script>
 
@@ -56,7 +62,7 @@
   {/if}
   <div class="actions end">
     <!-- The first button gets the focus, so pressing Enter by accident saves nothing. -->
-    <button onclick={() => answer(offer.id, false)}>{t("decline")}</button>
+    <button onclick={() => finish(false)}>{t("decline")}</button>
     <button class="primary" onclick={accept}>{t("accept")}</button>
   </div>
   {#if offer.sender.id}

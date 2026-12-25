@@ -10,6 +10,7 @@
   }
 
   let { transfer, cancel, showFile }: Props = $props();
+  const titleId = $props.id();
 
   const active = $derived(transfer.state === "running" || transfer.state === "waiting");
   const saved = $derived(transfer.saved[0]);
@@ -48,7 +49,7 @@
   });
 </script>
 
-<strong>{title}</strong>
+<strong id={titleId}>{title}</strong>
 <p class="state {transfer.state}" role="status">{status}</p>
 {#if transfer.state === "running"}
   <progress max={Math.max(1, transfer.bytes_total)} value={transfer.bytes_done} aria-label={title}
@@ -57,9 +58,9 @@
 {/if}
 <div class="actions">
   {#if active}
-    <button onclick={() => cancel(transfer.id)}>{t("cancel")}</button>
+    <button aria-describedby={titleId} onclick={() => cancel(transfer.id)}>{t("cancel")}</button>
   {/if}
   {#if saved}
-    <button onclick={() => showFile(saved)}>{t("showFile")}</button>
+    <button aria-describedby={titleId} onclick={() => showFile(saved)}>{t("showFile")}</button>
   {/if}
 </div>

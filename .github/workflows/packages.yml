@@ -45,6 +45,23 @@ jobs:
           path: dist/*.deb
           if-no-files-found: error
 
+  linux-cli-test:
+    name: Linux command line test
+    needs: linux-cli
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-cli
+          path: dist
+      - run: sudo apt-get update -qq && sudo apt-get install -qq --yes ./dist/*.deb iperf3
+      - name: Send 100 times through a bad network, and measure the speed
+        run: sudo python3 tests/interop/bad_network.py /usr/bin/ferrydrop
+
   linux-app:
     name: Linux app
     if: contains(fromJSON('["linux", "all"]'), inputs.systems)
@@ -98,7 +115,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -qq --yes $(find "$PWD/dist" -name '*.deb') \
-            dbus-daemon desktop-file-utils imagemagick openbox python3-gi xdotool xvfb
+            at-spi2-core dbus-daemon desktop-file-utils gir1.2-atspi-2.0 imagemagick openbox python3-gi xdotool xvfb
       - name: Check that the AppImage brings its own library for the tray icon
         run: |
           image=$(find "$PWD/dist" -name '*.AppImage')
