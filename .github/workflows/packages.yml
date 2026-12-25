@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       systems:
-        description: '"linux", "windows" or "all"'
+        description: '"linux", "windows", "macos" or "all"'
         type: string
         default: linux
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
       systems:
         description: The systems to build packages for
         type: choice
-        options: [linux, windows, all]
+        options: [linux, windows, macos, all]
 
 permissions:
   contents: read
@@ -197,3 +197,62 @@ jobs:
           $receiver.WaitForExit(30000) | Out-Null
           wsl -- cmp README.md /tmp/inbox/README.md
           if ($LASTEXITCODE -ne 0) { throw 'The file is different' }
+
+  macos:
+    name: macOS
+    if: contains(fromJSON('["macos", "all"]'), inputs.systems)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/ferrydrop/package-lock.json
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+        working-directory: apps/ferrydrop
+      - run: npm run tauri build -- --bundles app,dmg -- --locked
+        working-directory: apps/ferrydrop
+      - run: cargo build --release --package ferrydrop-cli --locked
+      - name: Pack the command line app
+        run: |
+          version=$(cargo pkgid --package ferrydrop-cli | sed 's/.*[#@]//')
+          mkdir dist pack
+          cp target/release/bundle/dmg/*.dmg dist
+          cp target/release/ferrydrop LICENSE pack
+          cp vendor/localsend/LICENSE pack/LICENSE.localsend
+          tar -czf "dist/ferrydrop-cli_${version}_macos_arm64.tar.gz" -C pack .
+      - name: Install the app and send files to it
+        run: |
+          # The disk image asks whether the user accepts the license.
+          yes | PAGER=cat hdiutil attach dist/*.dmg -mountpoint "$RUNNER_TEMP/dmg" -nobrowse
+          cp -R "$RUNNER_TEMP/dmg/FerryDrop.app" /Applications
+          codesign --verify --deep --strict /Applications/FerryDrop.app
+          # Without its own folder, the sender would have the same identity as the app.
+          python3 tests/interop/installed_app.py /Applications/FerryDrop.app/Contents/MacOS/ferrydrop-app \
+            target/release/ferrydrop --config-dir "$RUNNER_TEMP/sender"
+      - name: Open the share sheet
+        run: |
+          /Applications/FerryDrop.app/Contents/MacOS/ferrydrop-app "$PWD/README.md" &
+          sleep 5
+          mkdir screenshots
+          screencapture screenshots/1-window.png
+          osascript tests/interop/share_sheet.applescript
+          screencapture screenshots/2-share-sheet.png
+          kill %1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots-macos
+          path: screenshots
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error

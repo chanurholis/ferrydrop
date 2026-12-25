@@ -28,6 +28,12 @@ pub enum CommandError {
     NotAWebLink,
     #[error("cannot open it: {0}")]
     Open(#[from] tauri_plugin_opener::Error),
+    #[cfg(target_os = "macos")]
+    #[error("cannot open the share sheet: {0}")]
+    ShareSheet(tauri::Error),
+    #[cfg(not(target_os = "macos"))]
+    #[error("this system has no share sheet")]
+    NoShareSheet,
 }
 
 impl Serialize for CommandError {
@@ -187,6 +193,31 @@ pub async fn start_sharing(
 pub async fn stop_sharing(service: State<'_, Service>) -> Result<()> {
     service.stop_sharing().await;
     Ok(())
+}
+
+/// Opens the share sheet of the system, which includes the real AirDrop.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn open_share_sheet(
+    window: WebviewWindow,
+    paths: Vec<PathBuf>,
+    text: Option<String>,
+) -> Result<()> {
+    use crate::share_sheet::{self, Content};
+
+    let content = match text.as_deref().map(str::trim) {
+        Some(link) if is_web_link(link) => Content::Link(link.to_owned()),
+        Some(text) => Content::Text(text.to_owned()),
+        None => Content::Files(paths),
+    };
+    share_sheet::open(&window, content).map_err(CommandError::ShareSheet)
+}
+
+/// The window has no button for this on other systems.
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+pub async fn open_share_sheet() -> Result<()> {
+    Err(CommandError::NoShareSheet)
 }
 
 /// Saves the settings and uses them right away.

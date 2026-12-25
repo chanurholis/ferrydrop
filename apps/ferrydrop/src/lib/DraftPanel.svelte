@@ -7,9 +7,11 @@
     draft: Draft;
     addFiles: () => Promise<void>;
     addFolder: () => Promise<void>;
+    /** Opens the share sheet of the system, if it has one. */
+    openShareSheet: (() => Promise<unknown>) | null;
   }
 
-  let { draft, addFiles, addFolder }: Props = $props();
+  let { draft, addFiles, addFolder, openShareSheet }: Props = $props();
 
   let addButton = $state<HTMLButtonElement>();
   let textInput = $state<HTMLTextAreaElement>();
@@ -76,4 +78,8 @@
     />
     <small id="pin-hint">{t("pin.hint")}</small>
   </label>
+
+  {#if openShareSheet}
+    <button onclick={openShareSheet} disabled={draft.isEmpty}>{t("openShareSheet")}</button>
+  {/if}
 </section>

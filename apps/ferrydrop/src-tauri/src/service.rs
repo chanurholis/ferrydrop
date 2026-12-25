@@ -54,6 +54,8 @@ pub struct Overview {
     devices: Vec<Device>,
     /// The devices that may send files without a question.
     trusted: Vec<TrustedDevice>,
+    /// Whether this system has a share sheet with AirDrop.
+    has_share_sheet: bool,
 }
 
 /// This device, online or not.
@@ -207,6 +209,7 @@ impl Online {
             port: self.node.as_ref().map(Node::port),
             devices: self.node.as_ref().map(Node::devices).unwrap_or_default(),
             trusted: self.trusted.devices(),
+            has_share_sheet: cfg!(target_os = "macos"),
         }
     }
 }

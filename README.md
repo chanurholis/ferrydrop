@@ -32,6 +32,21 @@ your computer.
 
 The command line app is in `ferrydrop-cli_*_windows_x64.zip`.
 
+## Install on macOS
+
+FerryDrop needs a Mac with Apple Silicon. Open `FerryDrop_*_aarch64.dmg` and move the app to
+**Applications**. macOS blocks the first start, because the app is not signed by a registered developer:
+that costs money. To allow it, open **System Settings > Privacy & Security** and select **Open Anyway**.
+You can compare the file with `SHA256SUMS` on the releases page first:
+
+```sh
+shasum -a 256 FerryDrop_*_aarch64.dmg
+```
+
+When macOS asks about devices on your local network, select **Allow**.
+
+The command line app is in `ferrydrop-cli_*_macos_arm64.tar.gz`.
+
 ## Use the desktop app
 
 The other device needs the FerryDrop or [LocalSend](https://localsend.org) app, and must be on the same
@@ -42,6 +57,7 @@ network.
   and shows a notification with the buttons Accept and Decline. You can change this in the settings.
 - **Your own devices:** select **Accept files without asking** to trust a device. FerryDrop remembers its
   certificate, not only its name, and warns you when another device uses the same name.
+- **AirDrop on a Mac:** select **Share with AirDrop and other apps** to open the share sheet of macOS.
 - **Hide:** turn off the switch at the top. Other devices cannot find you or send files to you.
 - **From the file manager:** right-click files in Thunar or Windows Explorer and select **Send to >
   FerryDrop**.
