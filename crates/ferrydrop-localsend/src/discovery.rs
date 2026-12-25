@@ -4,14 +4,14 @@ use std::{
     collections::{HashMap, HashSet},
     net::Ipv4Addr,
     sync::Arc,
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 use ferrydrop_core::Device;
 use localsend::{
     discovery::{
         DEFAULT_DISCOVERY_TIMEOUT, DeviceIdentity, DiscoveryConfig, DiscoveryEvent,
-        DiscoveryHandle, HttpChannel, StatefulDevice,
+        DiscoveryHandle, HttpChannel, Outbound, StatefulDevice,
     },
     model::discovery::ProtocolType,
     multicast::{
@@ -38,7 +38,36 @@ pub(crate) struct Discovery {
     identity: DeviceIdentity,
     events: mpsc::Sender<DiscoveryEvent>,
     running: RwLock<Option<Running>>,
-    missed_checks: Mutex<HashMap<String, u8>>,
+    missed_checks: Mutex<HashMap<String, MissedChecks>>,
+}
+
+/// The checks that a device did not answer.
+struct MissedChecks {
+    count: u8,
+    /// When the first of these checks started.
+    since: SystemTime,
+}
+
+impl MissedChecks {
+    /// Whether the device is gone. A device that was seen after the first missed check is not.
+    fn is_gone(&self, last_seen: Option<SystemTime>) -> bool {
+        self.count >= MAX_MISSED_CHECKS && !self.is_outdated(last_seen)
+    }
+
+    fn is_outdated(&self, last_seen: Option<SystemTime>) -> bool {
+        last_seen.is_some_and(|last_seen| last_seen > self.since)
+    }
+
+    /// Adds a check that started at `started`.
+    fn add(&mut self, started: SystemTime, last_seen: Option<SystemTime>) {
+        if self.is_outdated(last_seen) {
+            *self = Self {
+                count: 0,
+                since: started,
+            };
+        }
+        self.count = self.count.saturating_add(1);
+    }
 }
 
 struct Running {
@@ -149,6 +178,7 @@ impl Discovery {
         let Some(handle) = self.handle().await else {
             return;
         };
+        let started = SystemTime::now();
         let known = handle.devices();
         let answered: HashSet<String> =
             match handle.discover_known_http_channels(channels(&known)).await {
@@ -163,20 +193,20 @@ impl Discovery {
             };
 
         let mut missed = self.missed_checks.lock();
-        for device in known {
-            let id = device.device.fingerprint;
-            if answered.contains(&id) {
-                missed.remove(&id);
-            } else {
-                let count = missed.entry(id).or_default();
-                *count = count.saturating_add(1);
+        for device in handle.devices() {
+            let id = &device.device.fingerprint;
+            if answered.contains(id) {
+                missed.remove(id);
+            } else if known.iter().any(|known| known.device.fingerprint == *id) {
+                missed
+                    .entry(id.clone())
+                    .or_insert(MissedChecks {
+                        count: 0,
+                        since: started,
+                    })
+                    .add(started, last_seen(&device));
             }
         }
-    }
-
-    /// Notes that a device was just seen.
-    pub(crate) fn seen(&self, id: &str) {
-        self.missed_checks.lock().remove(id);
     }
 
     /// The devices that can be reached now.
@@ -191,7 +221,7 @@ impl Discovery {
             .filter(|device| {
                 missed
                     .get(&device.device.fingerprint)
-                    .is_none_or(|count| *count < MAX_MISSED_CHECKS)
+                    .is_none_or(|checks| !checks.is_gone(last_seen(device)))
             })
             .filter_map(to_device)
             .collect()
@@ -209,6 +239,22 @@ async fn stop(running: Running) {
     }
 }
 
+/// When this device and the other one last exchanged a request.
+fn last_seen(device: &StatefulDevice) -> Option<SystemTime> {
+    device
+        .channels
+        .values()
+        .flat_map(|state| {
+            let answered = match state.outbound {
+                Outbound::Reachable(time) => Some(time),
+                Outbound::Untested | Outbound::Failed(_) => None,
+            };
+            [answered, state.inbound]
+        })
+        .flatten()
+        .max()
+}
+
 fn channels(devices: &[StatefulDevice]) -> Vec<HttpChannel> {
     devices.iter().filter_map(secure_channel).cloned().collect()
 }
@@ -221,4 +267,42 @@ fn interfaces() -> Vec<Ipv4Addr> {
         });
     addresses.sort_unstable();
     addresses
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(seconds: u64) -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(seconds)
+    }
+
+    #[test]
+    fn a_device_is_gone_after_two_missed_checks() {
+        let mut checks = MissedChecks {
+            count: 0,
+            since: at(10),
+        };
+
+        checks.add(at(10), Some(at(5)));
+        assert!(!checks.is_gone(Some(at(5))));
+
+        checks.add(at(20), Some(at(5)));
+        assert!(checks.is_gone(Some(at(5))));
+    }
+
+    #[test]
+    fn a_device_returns_when_it_is_seen_again() {
+        let mut checks = MissedChecks {
+            count: 2,
+            since: at(10),
+        };
+        assert!(!checks.is_gone(Some(at(15))));
+
+        checks.add(at(20), Some(at(15)));
+        assert!(!checks.is_gone(Some(at(15))));
+
+        checks.add(at(30), Some(at(15)));
+        assert!(checks.is_gone(Some(at(15))));
+    }
 }
