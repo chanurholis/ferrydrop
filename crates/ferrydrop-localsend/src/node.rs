@@ -209,7 +209,6 @@ impl Node {
                 no_answer()
             })?
             .ok_or_else(|| NodeError::ThisDevice(address.to_owned()))?;
-        self.shared.discovery.seen(&found.device.fingerprint);
         self.shared.publish_devices().await;
         to_device(&found).ok_or_else(no_answer)
     }
@@ -325,7 +324,6 @@ impl Shared {
     async fn handle_server_event(&self, event: ServerEventV2) {
         match event {
             ServerEventV2::Register { ip, info } => {
-                self.discovery.seen(&info.fingerprint);
                 if let Some(handle) = self.discovery.handle().await {
                     handle.observe_inbound(inbound_device(ip, info)).await;
                 }
@@ -365,9 +363,7 @@ impl Shared {
 
     async fn handle_discovery_event(&self, event: DiscoveryEvent) {
         match event {
-            DiscoveryEvent::Discovered { device } | DiscoveryEvent::Updated { device } => {
-                self.discovery.seen(&device.fingerprint);
-            }
+            DiscoveryEvent::Discovered { .. } | DiscoveryEvent::Updated { .. } => {}
             DiscoveryEvent::Unreachable { device, error } => {
                 tracing::debug!("{} cannot be reached: {error}", device.alias);
             }
@@ -514,12 +510,17 @@ mod tests {
         ));
 
         phone.stop().await;
-        for _ in 0..3 {
+        let is_listed = || desk.devices().iter().any(|device| device.id == found.id);
+        // Requests that the phone sent before it left can still arrive during the first checks.
+        for _ in 0..10 {
             desk.shared.discovery.check_devices().await;
+            desk.shared.publish_devices().await;
+            if !is_listed() {
+                break;
+            }
         }
-        desk.shared.publish_devices().await;
 
-        assert!(!desk.devices().iter().any(|device| device.id == found.id));
+        assert!(!is_listed());
         desk.stop().await;
     }
 
