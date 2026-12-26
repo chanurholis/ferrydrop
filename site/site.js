@@ -25,18 +25,26 @@ async function updateButtons() {
   for (const link of document.querySelectorAll("a[data-file]")) {
     const found = findFile(releases, link.dataset.file);
     if (found) {
+      const size = `${Math.max(1, Math.round(found.file.size / 1e6))} MB`;
+      const details = link.querySelector("[data-details]");
       link.href = found.file.browser_download_url;
+      details.textContent = [
+        details.dataset.details,
+        `version ${found.version}`,
+        size,
+      ]
+        .filter(Boolean)
+        .join(", ")
+        .replace(/^v/, "V");
     } else {
+      // Help for a file that does not exist yet would only be in the way.
+      const entry = link.closest("li");
       const note = document.createElement("p");
       note.textContent = "Coming with the next version";
+      entry?.querySelector("[data-help]")?.remove();
+      entry?.classList.add("later");
       link.replaceWith(note);
     }
-  }
-
-  const newest = findFile(releases, "FerryDrop_{version}_amd64.deb");
-  if (!newest) return;
-  for (const element of document.querySelectorAll("[data-version]")) {
-    element.textContent = `Version ${newest.version}.`;
   }
 }
 
@@ -55,3 +63,36 @@ if (navigator.clipboard) {
     });
   }
 }
+
+// The ferry sails to the chosen device. Without this script, it waits on the route to the iPhone.
+const chart = document.querySelector(".chart");
+const ferry = chart.querySelector(".ferry");
+const stillness = matchMedia("(prefers-reduced-motion: reduce)");
+let voyage = 0;
+
+function sail(device) {
+  const route = chart.querySelector(`[data-route="${device}"]`);
+  const length = route.getTotalLength();
+  const duration = stillness.matches ? 0 : 1800;
+  const start = performance.now();
+  cancelAnimationFrame(voyage);
+
+  function move(now) {
+    const time = duration
+      ? Math.min(1, Math.max(0, now - start) / duration)
+      : 1;
+    const eased = time * time * (3 - 2 * time);
+    // The ferry is 88 units long. It starts beside the pier and stops before the island.
+    const position = 50 + (length - 100) * eased;
+    const { x, y } = route.getPointAtLength(position);
+    const ahead = route.getPointAtLength(position + 1);
+    const angle = (Math.atan2(ahead.y - y, ahead.x - x) * 180) / Math.PI;
+    ferry.setAttribute("transform", `translate(${x} ${y}) rotate(${angle})`);
+    if (time < 1) voyage = requestAnimationFrame(move);
+  }
+  move(start);
+}
+
+chart.addEventListener("change", ({ target }) => sail(target.value));
+// Browsers can keep the choice when the page is loaded again.
+sail(chart.querySelector("input:checked").value);
