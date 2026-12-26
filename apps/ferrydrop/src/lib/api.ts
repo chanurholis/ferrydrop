@@ -21,6 +21,8 @@ export const distrustDevice = (id: string) => invoke<TrustedDevice[]>("distrust_
 export const startSharing = (paths: string[], pin: string | null) =>
   invoke<Link[]>("start_sharing", { paths, pin });
 export const stopSharing = () => invoke<void>("stop_sharing");
+export const openShareSheet = (paths: string[], text: string | null) =>
+  invoke<void>("open_share_sheet", { paths, text });
 export const saveSettings = (settings: Settings) => invoke<Overview>("save_settings", { settings });
 export const showFile = (path: string) => invoke<void>("show_file", { path });
 export const takeOpenedFiles = () => invoke<string[]>("take_opened_files");

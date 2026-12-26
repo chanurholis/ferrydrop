@@ -9,6 +9,8 @@ mod desktop;
 #[cfg(desktop)]
 mod notifications;
 mod service;
+#[cfg(target_os = "macos")]
+mod share_sheet;
 #[cfg(desktop)]
 mod texts;
 
@@ -42,6 +44,7 @@ pub fn run() -> ExitCode {
             .manage(notifications::ShownOffers::default())
             .manage(opened_files())
             .setup(|app| {
+                notifications::prepare(app.handle());
                 if let Err(error) = desktop::create_tray(app.handle()) {
                     tracing::warn!("there is no tray icon: {error}");
                 }
@@ -71,6 +74,7 @@ pub fn run() -> ExitCode {
             commands::distrust_device,
             commands::start_sharing,
             commands::stop_sharing,
+            commands::open_share_sheet,
             commands::save_settings,
             commands::show_file,
             commands::open_link,

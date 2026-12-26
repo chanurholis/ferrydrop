@@ -18,6 +18,18 @@ const MAX_BODY_CHARACTERS: usize = 200;
 #[cfg_attr(not(target_os = "linux"), expect(dead_code))]
 pub struct ShownOffers(Mutex<HashMap<String, u32>>);
 
+/// Tells macOS which app the notifications belong to. It only knows installed apps.
+pub fn prepare(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    if !tauri::is_dev()
+        && let Err(error) = notify_rust::set_application(&app.config().identifier)
+    {
+        tracing::warn!("notifications belong to another app: {error}");
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
 /// Shows a notification for events that matter, unless the user is looking at the window.
 pub fn notify(app: &AppHandle, event: &Event) {
     match event {

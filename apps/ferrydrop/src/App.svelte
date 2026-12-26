@@ -53,6 +53,11 @@
     }
   }
 
+  function openShareSheet(): Promise<unknown> {
+    const isText = draft.kind === "text";
+    return run(() => api.openShareSheet(isText ? [] : draft.files, isText ? draft.text : null));
+  }
+
   async function addFiles(): Promise<void> {
     const paths = await run(api.pickFiles);
     if (paths?.length) {
@@ -196,7 +201,13 @@
 
 <main>
   <div class="column">
-    <DraftPanel bind:this={draftPanel} {draft} {addFiles} {addFolder} />
+    <DraftPanel
+      bind:this={draftPanel}
+      {draft}
+      {addFiles}
+      {addFolder}
+      openShareSheet={session.overview?.has_share_sheet ? openShareSheet : null}
+    />
     <DeviceList
       visible={session.overview?.settings.visible ?? true}
       devices={session.devices}

@@ -85,4 +85,5 @@ export interface Overview {
   port: number | null;
   devices: Device[];
   trusted: TrustedDevice[];
+  has_share_sheet: boolean;
 }
