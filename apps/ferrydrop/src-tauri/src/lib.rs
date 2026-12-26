@@ -70,6 +70,7 @@ pub fn run() -> ExitCode {
     {
         builder = builder
             .plugin(phone::init())
+            .manage(phone::Running::default())
             .manage(opened::Inbox::default());
     }
     let result = builder
@@ -101,10 +102,18 @@ pub fn run() -> ExitCode {
             commands::take_opened,
             commands::forget_files,
         ])
-        .run(tauri::generate_context!());
+        .build(tauri::generate_context!());
 
     match result {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(app) => {
+            app.run(|_app, _event| {
+                #[cfg(target_os = "ios")]
+                if let tauri::RunEvent::Opened { urls } = _event {
+                    phone::opened(_app, urls);
+                }
+            });
+            ExitCode::SUCCESS
+        }
         Err(error) => {
             eprintln!("Error: {error}");
             ExitCode::FAILURE
