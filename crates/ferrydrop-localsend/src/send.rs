@@ -31,7 +31,8 @@ use crate::{node::NodeError, receive::MAX_MESSAGE_BYTES};
 /// A receiver that takes no data for this long is gone.
 const STALLED_AFTER: Duration = Duration::from_secs(60);
 
-/// How long to wait for the receiver when a transfer is cancelled.
+/// How long to wait for the receiver when a transfer is cancelled, and for its reason when it stops a
+/// transfer.
 const CANCEL_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// What to send.
@@ -70,6 +71,8 @@ struct Outgoing {
     connection: Arc<Connection>,
     cancel: CancellationToken,
     session: Option<String>,
+    /// A session that the receiver cancelled before its answer to the offer arrived.
+    cancelled_early: Option<String>,
     stopped_by: StoppedBy,
 }
 
@@ -224,6 +227,7 @@ impl Sending {
                 connection: Arc::clone(&connection),
                 cancel: cancel.clone(),
                 session: None,
+                cancelled_early: None,
                 stopped_by: StoppedBy::Nobody,
             },
         );
@@ -281,11 +285,13 @@ impl Sending {
     /// The receiver stopped the transfer.
     pub(crate) fn cancelled_by(&self, host: &str, session: &str) {
         let mut transfers = self.transfers.lock();
-        let transfer = transfers.values_mut().find(|transfer| {
-            transfer.connection.channel.host == host && transfer.session.as_deref() == Some(session)
-        });
-        if let Some(transfer) = transfer {
-            transfer.stop(StoppedBy::Receiver);
+        let to_host = |transfer: &&mut Outgoing| transfer.connection.channel.host == host;
+        for transfer in transfers.values_mut().filter(to_host) {
+            match transfer.session.as_deref() {
+                Some(known) if known == session => transfer.stop(StoppedBy::Receiver),
+                Some(_) => {}
+                None => transfer.cancelled_early = Some(session.to_owned()),
+            }
         }
     }
 
@@ -340,6 +346,9 @@ struct Job {
 impl Job {
     async fn run(self, package: Package) {
         let result = self.send(package).await;
+        if result.is_err() {
+            self.wait_for_reason().await;
+        }
 
         let Some(mut transfer) = self.transfers.lock().remove(&self.id) else {
             return;
@@ -367,6 +376,19 @@ impl Job {
             }
         };
         transfer.tracker.finish(state);
+    }
+
+    /// A receiver that cancels closes its session, and also sends a message about it. The message can
+    /// arrive after the next file was refused, so wait for it before this counts as a failure.
+    async fn wait_for_reason(&self) {
+        let accepted = self
+            .transfers
+            .lock()
+            .get(&self.id)
+            .is_some_and(|transfer| transfer.session.is_some());
+        if accepted {
+            let _ = tokio::time::timeout(CANCEL_TIMEOUT, self.cancel.cancelled()).await;
+        }
     }
 
     async fn send(&self, mut package: Package) -> Result<Outcome, ClientError> {
@@ -446,6 +468,9 @@ impl Job {
         self.update(|transfer| {
             transfer.session = Some(answer.session_id.clone());
             transfer.tracker.start(accepted.len(), bytes);
+            if transfer.cancelled_early == transfer.session {
+                transfer.stop(StoppedBy::Receiver);
+            }
         });
         accepted
     }
@@ -533,10 +558,15 @@ mod tests {
         }
 
         async fn answer(&mut self, accept: bool) {
+            let offer = self.offer().await;
+            assert!(self.node.answer(&offer, accept));
+        }
+
+        /// Waits for an offer and returns its id, which is also the id of the session.
+        async fn offer(&mut self) -> String {
             loop {
                 if let Event::Offer { offer } = self.next().await {
-                    assert!(self.node.answer(&offer.id, accept));
-                    return;
+                    return offer.id;
                 }
             }
         }
@@ -769,6 +799,35 @@ mod tests {
                 .count(),
             0
         );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn waits_for_the_reason_when_the_receiver_refuses_the_next_file() {
+        let (mut desk, mut phone, id) = pair().await;
+        let files = (0..200).map(|number| desk.file(&format!("{number}.txt"), b"hello"));
+        let content = Content::Files(files.collect());
+        desk.node.send(&id, content, None).await.unwrap();
+        phone.answer(true).await;
+        let transfer = phone.running().await;
+
+        phone.node.close_session(&transfer.id).await;
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(phone.node.cancel(&transfer.id).await);
+
+        assert_eq!(desk.finished().await.state, TransferState::Cancelled);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_receiver_can_cancel_before_its_answer_arrives() {
+        let (mut desk, mut phone, id) = pair().await;
+        let content = Content::Files(vec![desk.big_file()]);
+        desk.node.send(&id, content, None).await.unwrap();
+
+        let session = phone.offer().await;
+        desk.node.cancelled_by("127.0.0.1", &session);
+        assert!(phone.node.answer(&session, true));
+
+        assert_eq!(desk.finished().await.state, TransferState::Cancelled);
     }
 
     #[tokio::test(flavor = "multi_thread")]
