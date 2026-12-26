@@ -2,7 +2,10 @@
 
 Send files, text and links between Linux, iPhone, Mac, Windows and Android. No cloud and no account.
 
-> **Status: early development.** The desktop app and the command line app for Linux work. See the
+**[Website and downloads](https://chanurholis.github.io/ferrydrop/)**
+
+> **Status: early development.** There are apps for Linux, Windows, macOS and Android. Those for Windows,
+> macOS and Android were only tested on hosted machines and an emulator, not on real devices yet. See the
 > [product requirements](docs/PRD.md) for the plan.
 
 ## Install on Ubuntu
@@ -114,10 +117,9 @@ join, so it will need a supported card or USB adapter. Until then, share through
 |---|---|
 | 0.1.0 | Linux command line |
 | 0.2.0 | Linux desktop app and browser sharing |
-| 0.3.0 | Find connection problems |
-| 0.4.0 | Windows and macOS |
-| 0.5.0 | Android and iOS |
-| Later | Native AirDrop on Linux, with a supported USB adapter |
+| 0.3.0 | Windows, macOS and Android apps, and Indonesian |
+| 0.4.0 | Native AirDrop on Linux, with a supported USB adapter |
+| 0.5.0 | iPhone app for real devices |
 | 1.0.0 | Stable release |
 
 ## Contributing

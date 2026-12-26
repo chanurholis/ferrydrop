@@ -322,28 +322,31 @@ Each row becomes one GitHub issue, one branch and one pull request.
 | 10 | Add the system tray, notifications and Thunar menu | RCV-7, SND-6 |
 | 11 | Add trusted devices and folder sending | RCV-6, SND-5, DIS-5 |
 
-### v0.3.0: Native AirDrop on Linux
+### v0.3.0: Windows, macOS, Android and Indonesian
+
+| # | Issue | Requirements |
+|---|---|---|
+| 13 | Add `ferrydrop doctor` and Wi-Fi card detection | AIR-1, CLI-3, CLI-4 |
+| 16 | Add Windows packages | G5 |
+| 17 | Add macOS packages and the system share sheet | G5 |
+| 18 | Add the Android app and share menu | G5, SND-6 |
+| 19 | Add the iOS app for the simulator | G5 |
+| 38 | Add Indonesian and a language setting | Section 8 |
+| 39 | Limit what hostile devices in the network can do | Section 8 |
+
+### v0.4.0: Native AirDrop on Linux
 
 | # | Issue | Requirements |
 |---|---|---|
 | 12 | Test Owly with a USB adapter and write down the results | AIR-4 |
-| 13 | Add `ferrydrop doctor` and Wi-Fi card detection | AIR-1, CLI-3, CLI-4 |
 | 14 | Add AirDrop receiving | AIR-2, AIR-5 |
 | 15 | Add AirDrop sending | AIR-3, AIR-5 |
 
-### v0.4.0: Windows and macOS
+### v0.5.0: iPhone app for real devices
 
 | # | Issue | Requirements |
 |---|---|---|
-| 16 | Add Windows packages | G5 |
-| 17 | Add macOS packages and the system share sheet | G5 |
-
-### v0.5.0: Android and iOS
-
-| # | Issue | Requirements |
-|---|---|---|
-| 18 | Add the Android app and share menu | G5, SND-6 |
-| 19 | Add the iOS app and share menu | G5, SND-6 |
+| 56 | Offer the iOS app for real devices, with a share menu | G5, SND-6 |
 
 ### v1.0.0: Stable
 
