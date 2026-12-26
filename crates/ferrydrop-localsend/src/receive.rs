@@ -350,6 +350,17 @@ impl Receiving {
             .map_err(|error| error.to_string())
     }
 
+    /// Tells the sender that its transfer was cancelled, but keeps the offer.
+    #[cfg(test)]
+    pub(crate) async fn cancel_early(&self, id: &str) {
+        let sender = {
+            let offers = self.offers.lock();
+            let peer = &offers[id].peer;
+            (peer.sender.clone(), peer.port, peer.protocol)
+        };
+        self.tell_sender(id, sender).await;
+    }
+
     async fn tell_sender(&self, id: &str, (sender, port, protocol): (Sender, u16, ProtocolType)) {
         let client = LsHttpClientV2::try_new(
             self.identity.private_key_pem(),

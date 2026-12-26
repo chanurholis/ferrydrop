@@ -824,7 +824,7 @@ mod tests {
         desk.node.send(&id, content, None).await.unwrap();
 
         let session = phone.offer().await;
-        desk.node.cancelled_by("127.0.0.1", &session);
+        phone.node.cancel_early(&session).await;
         assert!(phone.node.answer(&session, true));
 
         assert_eq!(desk.finished().await.state, TransferState::Cancelled);

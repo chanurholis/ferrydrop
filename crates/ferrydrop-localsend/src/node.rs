@@ -499,9 +499,9 @@ impl Node {
         self.shared.server.cancel_v2_session(id).await;
     }
 
-    /// Handles the message of a receiver that cancelled a transfer.
-    pub(crate) fn cancelled_by(&self, host: &str, session: &str) {
-        self.shared.sending.cancelled_by(host, session);
+    /// Tells the sender that its transfer was cancelled, although its offer has no answer yet.
+    pub(crate) async fn cancel_early(&self, offer_id: &str) {
+        self.shared.receiving.cancel_early(offer_id).await;
     }
 }
 
