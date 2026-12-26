@@ -6,7 +6,7 @@ export class Draft {
   pin = $state("");
 
   /** The transfer that carries this draft. It stays here until it arrives, so it can be sent again. */
-  #transfer: string | null = null;
+  #sent: { transfer: string; kind: "files" | "text" } | null = null;
 
   get isEmpty(): boolean {
     return this.kind === "files" ? this.files.length === 0 : this.text.trim() === "";
@@ -18,27 +18,41 @@ export class Draft {
     this.changed();
   }
 
+  setText(text: string): void {
+    this.kind = "text";
+    this.text = text;
+    this.changed();
+  }
+
   removeFile(path: string): void {
     this.files = this.files.filter((file) => file !== path);
     this.changed();
   }
 
   changed(): void {
-    this.#transfer = null;
+    this.#sent = null;
   }
 
   sentAs(transfer: string): void {
-    this.#transfer = transfer;
+    this.#sent = { transfer, kind: this.kind };
   }
 
-  /** Removes the content after it arrived, unless the user changed it in the meantime. */
-  arrived(transfer: string): void {
-    if (this.#transfer !== transfer) {
-      return;
+  /**
+   * Removes the content after it arrived, unless the user changed it in the meantime. Returns the
+   * removed files.
+   */
+  arrived(transfer: string): string[] {
+    if (this.#sent?.transfer !== transfer) {
+      return [];
     }
-    this.files = [];
-    this.text = "";
+    const files = this.#sent.kind === "files" ? this.files : [];
+    if (this.#sent.kind === "files") {
+      this.files = [];
+    } else {
+      this.text = "";
+    }
     this.pin = "";
-    this.#transfer = null;
+    this.#sent = null;
+    return files;
   }
 }

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, TauriEvent } from "@tauri-apps/api/event";
 
-import type { CoreEvent, Device, Link, Overview, Settings, TrustedDevice } from "./types";
+import type { CoreEvent, Device, Link, Opened, Overview, Settings, TrustedDevice } from "./types";
 
 export const load = () => invoke<Overview>("load");
 export const search = () => invoke<void>("search");
@@ -25,13 +25,15 @@ export const openShareSheet = (paths: string[], text: string | null) =>
   invoke<void>("open_share_sheet", { paths, text });
 export const saveSettings = (settings: Settings) => invoke<Overview>("save_settings", { settings });
 export const showFile = (path: string) => invoke<void>("show_file", { path });
-export const takeOpenedFiles = () => invoke<string[]>("take_opened_files");
+export const takeOpened = () => invoke<Opened>("take_opened");
+/** Deletes copies of files that were sent. Files of the user are never deleted. */
+export const forgetFiles = (paths: string[]) => invoke<void>("forget_files", { paths });
 export const openLink = (url: string) => invoke<void>("open_link", { url });
 
 export const onCoreEvent = (handle: (event: CoreEvent) => void) =>
   listen<CoreEvent>("core", ({ payload }) => handle(payload));
 
-/** Tells when a file manager opened files with this app. */
+/** Tells when another app opened files or a text with this one. */
 export const onOpened = (handle: () => void) => listen("opened", handle);
 
 export interface DragHandlers {

@@ -34,6 +34,8 @@
   "offer.trust": "Always accept files from this device",
   "openLink": "Open link",
   "openShareSheet": "Share with AirDrop and other apps",
+  "phone.filesEmpty": "Add the files that you want to send.",
+  "phone.keepOpen": "Keep this app open while you wait for files.",
   "pin": "PIN",
   "pin.hint": "Only needed if the other device asks for one.",
   "portInUse": "Another program uses port {wanted}, so FerryDrop uses port {port}. Some devices may not find it.",

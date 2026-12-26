@@ -47,6 +47,14 @@ When macOS asks about devices on your local network, select **Allow**.
 
 The command line app is in `ferrydrop-cli_*_macos_arm64.tar.gz`.
 
+## Install on Android
+
+FerryDrop needs Android 11 or later. Open `FerryDrop_*_android_arm64.apk` on the phone. Android asks
+whether your browser or file manager may install apps, because this app does not come from the Play Store.
+
+To send, open a photo or a file, select **Share**, then **FerryDrop**, and choose a device. To receive,
+keep the app open. Files are saved in **Download/FerryDrop**. A transfer continues when the screen is off.
+
 ## Use the desktop app
 
 The other device needs the FerryDrop or [LocalSend](https://localsend.org) app, and must be on the same

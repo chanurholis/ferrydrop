@@ -35,7 +35,14 @@
   function handle(event: CoreEvent): void {
     session.handle(event);
     if (event.event === "transfer" && event.transfer.state === "done") {
-      draft.arrived(event.transfer.id);
+      finishDraft(event.transfer.id);
+    }
+  }
+
+  function finishDraft(transfer: string): void {
+    const files = draft.arrived(transfer);
+    if (files.length > 0) {
+      void run(() => api.forgetFiles(files));
     }
   }
 
@@ -65,11 +72,17 @@
     }
   }
 
-  /** Takes the files that a file manager opened with this app. */
-  async function addOpenedFiles(): Promise<void> {
-    const paths = await run(api.takeOpenedFiles);
-    if (paths?.length) {
-      draft.addFiles(paths);
+  /** Takes what another app opened with this one. */
+  async function addOpened(): Promise<void> {
+    const opened = await run(api.takeOpened);
+    if (opened?.text) {
+      draft.setText(opened.text);
+    }
+    if (opened?.files.length) {
+      draft.addFiles(opened.files);
+    }
+    if (opened?.error) {
+      error = opened.error;
     }
   }
 
@@ -92,7 +105,7 @@
       draft.sentAs(id);
       // A small transfer can end before this app knows its id.
       if (session.hasArrived(id)) {
-        draft.arrived(id);
+        finishDraft(id);
       }
     }
   }
@@ -138,7 +151,7 @@
     void (async () => {
       // Listen first, so that nothing is missed.
       keep(await api.onCoreEvent(handle));
-      keep(await api.onOpened(addOpenedFiles));
+      keep(await api.onOpened(addOpened));
       keep(
         await api.onDrag({
           over: () => (dragging = true),
@@ -150,7 +163,10 @@
         }),
       );
       await start();
-      await addOpenedFiles();
+      // After a problem, this message must stay.
+      if (session.overview) {
+        await addOpened();
+      }
     })();
 
     return () => {
@@ -199,13 +215,17 @@
   </div>
 {/if}
 
+{#if session.overview?.is_phone}
+  <p class="hint below-header">{t("phone.keepOpen")}</p>
+{/if}
+
 <main>
   <div class="column">
     <DraftPanel
       bind:this={draftPanel}
       {draft}
       {addFiles}
-      {addFolder}
+      addFolder={session.overview?.is_phone ? null : addFolder}
       openShareSheet={session.overview?.has_share_sheet ? openShareSheet : null}
     />
     <DeviceList
@@ -241,6 +261,7 @@
 {#if settingsOpen && session.overview}
   <SettingsDialog
     settings={session.overview.settings}
+    isPhone={session.overview.is_phone}
     busy={session.busy}
     trusted={session.trusted}
     {setTrusted}

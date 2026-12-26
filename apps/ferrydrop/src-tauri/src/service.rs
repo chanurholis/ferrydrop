@@ -56,6 +56,17 @@ pub struct Overview {
     trusted: Vec<TrustedDevice>,
     /// Whether this system has a share sheet with AirDrop.
     has_share_sheet: bool,
+    /// Phones have fewer choices, for example no folders.
+    is_phone: bool,
+}
+
+/// Values that the system chooses instead of the user, if it does.
+#[derive(Debug, Default)]
+pub struct SystemSettings {
+    /// The name that is used until the user chooses another one.
+    pub device_name: Option<String>,
+    /// The only folder where files can be saved.
+    pub download_dir: Option<PathBuf>,
 }
 
 /// This device, online or not.
@@ -81,6 +92,7 @@ impl Service {
     pub async fn start(
         &self,
         config_dir: &Path,
+        system: SystemSettings,
         on_event: impl Fn(Event) + Send + 'static,
     ) -> Result<Overview, ServiceError> {
         let mut online = self.online.write().await;
@@ -88,7 +100,7 @@ impl Service {
             return Ok(online.overview());
         }
 
-        let settings = Settings::load(config_dir)?;
+        let settings = system.apply(Settings::load(config_dir)?);
         let identity = Identity::load_or_create(config_dir)?;
         let (events, mut receiver) = mpsc::unbounded_channel();
         let trusted = Arc::new(TrustStore::load(config_dir)?);
@@ -197,6 +209,20 @@ impl Service {
     }
 }
 
+impl SystemSettings {
+    fn apply(self, mut settings: Settings) -> Settings {
+        if settings.device_name == Settings::default().device_name
+            && let Some(name) = self.device_name
+        {
+            settings.device_name = name;
+        }
+        if let Some(download_dir) = self.download_dir {
+            settings.download_dir = download_dir;
+        }
+        settings
+    }
+}
+
 impl Online {
     /// This device on the network.
     pub fn node(&self) -> Result<&Node, ServiceError> {
@@ -210,6 +236,7 @@ impl Online {
             devices: self.node.as_ref().map(Node::devices).unwrap_or_default(),
             trusted: self.trusted.devices(),
             has_share_sheet: cfg!(target_os = "macos"),
+            is_phone: cfg!(mobile),
         }
     }
 }
@@ -284,8 +311,14 @@ mod tests {
             Err(ServiceError::NotReady)
         ));
 
-        let first = service.start(dir.path(), |_| {}).await.unwrap();
-        let second = service.start(dir.path(), |_| {}).await.unwrap();
+        let first = service
+            .start(dir.path(), SystemSettings::default(), |_| {})
+            .await
+            .unwrap();
+        let second = service
+            .start(dir.path(), SystemSettings::default(), |_| {})
+            .await
+            .unwrap();
 
         assert_eq!(first.port, second.port);
         assert!(first.port.is_some());
@@ -296,7 +329,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut settings = prepare(dir.path());
         let service = Service::default();
-        let port = service.start(dir.path(), |_| {}).await.unwrap().port;
+        let port = service
+            .start(dir.path(), SystemSettings::default(), |_| {})
+            .await
+            .unwrap()
+            .port;
 
         settings.device_name = " Kitchen ".to_owned();
         settings.port = port.unwrap();
@@ -312,7 +349,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut settings = prepare(dir.path());
         let service = Service::default();
-        let port = service.start(dir.path(), |_| {}).await.unwrap().port;
+        let port = service
+            .start(dir.path(), SystemSettings::default(), |_| {})
+            .await
+            .unwrap()
+            .port;
 
         settings.visible = false;
         settings.port = port.unwrap();
@@ -329,6 +370,22 @@ mod tests {
         settings.visible = true;
         let visible = service.change_settings(settings).await.unwrap();
         assert_eq!(visible.port, port);
+    }
+
+    #[test]
+    fn a_phone_chooses_the_name_until_the_user_does() {
+        let system = || SystemSettings {
+            device_name: Some("Pixel".to_owned()),
+            download_dir: Some(PathBuf::from("downloads")),
+        };
+        let mut settings = Settings::default();
+
+        let applied = system().apply(settings.clone());
+        assert_eq!(applied.device_name, "Pixel");
+        assert_eq!(applied.download_dir, Path::new("downloads"));
+
+        settings.device_name = "My phone".to_owned();
+        assert_eq!(system().apply(settings).device_name, "My phone");
     }
 
     #[test]

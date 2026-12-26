@@ -3,15 +3,22 @@
 //! It holds no transfer logic. It shows what `ferrydrop-core` reports, and forwards what the user
 //! does.
 
+#![cfg_attr(
+    mobile,
+    allow(unsafe_code, reason = "Tauri adds it to start the app on phones")
+)]
+
 mod commands;
 #[cfg(desktop)]
 mod desktop;
 #[cfg(desktop)]
 mod notifications;
+mod opened;
+#[cfg(mobile)]
+mod phone;
 mod service;
 #[cfg(target_os = "macos")]
 mod share_sheet;
-#[cfg(desktop)]
 mod texts;
 
 use std::process::ExitCode;
@@ -34,6 +41,8 @@ pub fn run() -> ExitCode {
     let mut builder = tauri::Builder::default();
     #[cfg(desktop)]
     {
+        let folder = std::env::current_dir().unwrap_or_default();
+        let files = desktop::files_from(std::env::args_os(), &folder);
         // This plugin must be the first one.
         builder = builder
             .plugin(tauri_plugin_single_instance::init(
@@ -42,7 +51,7 @@ pub fn run() -> ExitCode {
                 },
             ))
             .manage(notifications::ShownOffers::default())
-            .manage(opened_files())
+            .manage(opened::Inbox::with_files(files))
             .setup(|app| {
                 notifications::prepare(app.handle());
                 if let Err(error) = desktop::create_tray(app.handle()) {
@@ -57,8 +66,19 @@ pub fn run() -> ExitCode {
                 }
             });
     }
+    #[cfg(mobile)]
+    {
+        builder = builder
+            .plugin(phone::init())
+            .manage(opened::Inbox::default());
+    }
     let result = builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .manage(Service::default())
         .invoke_handler(tauri::generate_handler![
             commands::load,
@@ -78,7 +98,8 @@ pub fn run() -> ExitCode {
             commands::save_settings,
             commands::show_file,
             commands::open_link,
-            commands::take_opened_files,
+            commands::take_opened,
+            commands::forget_files,
         ])
         .run(tauri::generate_context!());
 
@@ -103,22 +124,13 @@ fn start_logging() {
         .init();
 }
 
-/// The files that this app was started with.
-#[cfg(desktop)]
-fn opened_files() -> desktop::OpenedFiles {
-    let opened = desktop::OpenedFiles::default();
-    opened.add(
-        std::env::args_os(),
-        &std::env::current_dir().unwrap_or_default(),
-    );
-    opened
-}
-
 /// Handles an event from `ferrydrop-core`.
 fn forward(app: &AppHandle, event: &ferrydrop_core::Event) {
     emit(app, event);
     #[cfg(desktop)]
     notifications::notify(app, event);
+    #[cfg(mobile)]
+    phone::notify(app, event);
 }
 
 /// Gives an event to the window.

@@ -16,10 +16,10 @@ test("keeps the files until they arrive", () => {
   draft.addFiles(["/a"]);
   draft.sentAs("first");
 
-  draft.arrived("other");
+  expect(draft.arrived("other")).toEqual([]);
   expect(draft.isEmpty).toBe(false);
 
-  draft.arrived("first");
+  expect(draft.arrived("first")).toEqual(["/a"]);
   expect(draft.isEmpty).toBe(true);
 });
 
@@ -40,4 +40,16 @@ test("ignores a text without content", () => {
   draft.text = "  \n";
 
   expect(draft.isEmpty).toBe(true);
+});
+
+test("keeps the files after a text was sent", () => {
+  const draft = new Draft();
+  draft.addFiles(["/a"]);
+  draft.setText("hello");
+  draft.sentAs("first");
+
+  expect(draft.arrived("first")).toEqual([]);
+
+  expect(draft.text).toBe("");
+  expect(draft.files).toEqual(["/a"]);
 });

@@ -2,7 +2,8 @@
 
 use std::{
     ffi::OsStr,
-    fs, io,
+    fs::{self, File},
+    io,
     path::{Path, PathBuf},
 };
 
@@ -124,27 +125,32 @@ impl PartialFile {
 
     /// Gives the file its final name and returns it. An existing file is never replaced.
     pub fn finish(self) -> Result<PathBuf, StorageError> {
-        let Self {
-            mut temporary,
-            target,
-        } = self;
+        let Self { temporary, target } = self;
 
         let mut number = 0;
         loop {
             let path = numbered(&target, number);
-            match temporary.persist_noclobber(&path) {
-                Ok(()) => return Ok(path),
-                Err(failed) if failed.error.kind() == io::ErrorKind::AlreadyExists => {
-                    temporary = failed.path;
+            // An empty file reserves the name. This works everywhere, but renaming without replacing
+            // does not, for example on Android and on some network drives.
+            match File::create_new(&path) {
+                Ok(_) => {}
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                     number += 1;
+                    continue;
                 }
+                Err(source) => return Err(StorageError::File { path, source }),
+            }
+            return match temporary.persist(&path) {
+                Ok(()) => Ok(path),
                 Err(failed) => {
-                    return Err(StorageError::File {
+                    // Nothing can be done if this fails too. The first problem is the important one.
+                    let _ = fs::remove_file(&path);
+                    Err(StorageError::File {
                         path,
                         source: failed.error,
-                    });
+                    })
                 }
-            }
+            };
         }
     }
 }

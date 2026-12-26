@@ -4,57 +4,43 @@
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
-    sync::Mutex,
 };
 
 use tauri::{
-    AppHandle, Emitter, Manager,
+    AppHandle, Manager,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
-use crate::{service::Service, texts::text};
+use crate::{
+    opened::{self, Opened},
+    service::Service,
+    texts::text,
+};
 
 const TRAY_ID: &str = "main";
 
-/// Tells the window that a file manager opened files with this app.
-const OPENED_EVENT: &str = "opened";
-
-/// Files that were opened with this app, until the window takes them.
-#[derive(Default)]
-pub struct OpenedFiles(Mutex<Vec<PathBuf>>);
-
-impl OpenedFiles {
-    /// Adds the files from the command line. Relative paths start at `folder`.
-    pub fn add(&self, arguments: impl IntoIterator<Item = OsString>, folder: &Path) {
-        let paths = arguments
-            .into_iter()
-            .skip(1)
-            .filter(|argument| !argument.as_encoded_bytes().starts_with(b"-"))
-            .map(|argument| folder.join(argument));
-        self.lock().extend(paths);
-    }
-
-    /// Returns the files and forgets them.
-    pub fn take(&self) -> Vec<PathBuf> {
-        std::mem::take(&mut *self.lock())
-    }
-
-    fn lock(&self) -> std::sync::MutexGuard<'_, Vec<PathBuf>> {
-        // The list is always valid, even if another thread stopped while it used it.
-        self.0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
+/// Returns the files from a command line. Relative paths start at `folder`.
+pub fn files_from(arguments: impl IntoIterator<Item = OsString>, folder: &Path) -> Vec<PathBuf> {
+    arguments
+        .into_iter()
+        .skip(1)
+        .filter(|argument| !argument.as_encoded_bytes().starts_with(b"-"))
+        .map(|argument| folder.join(argument))
+        .collect()
 }
 
 /// The app was started again. The running one takes over the files and shows its window.
 pub fn started_again(app: &AppHandle, arguments: Vec<String>, folder: &str) {
-    let opened = app.state::<OpenedFiles>();
-    opened.add(arguments.into_iter().map(OsString::from), Path::new(folder));
-    if let Err(error) = app.emit(OPENED_EVENT, ()) {
-        tracing::warn!("the window was not told about opened files: {error}");
-    }
+    let arguments = arguments.into_iter().map(OsString::from);
+    let files = files_from(arguments, Path::new(folder));
+    opened::add(
+        app,
+        Opened {
+            files,
+            ..Opened::default()
+        },
+    );
     show_window(app);
 }
 
@@ -135,8 +121,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn opened_files_are_taken_once() {
-        let opened = OpenedFiles::default();
+    fn finds_the_files_in_a_command_line() {
         let folder = std::env::temp_dir();
         let absolute = folder.join("b.txt");
         let arguments = ["ferrydrop-app", "--flag", "a.txt"]
@@ -144,9 +129,9 @@ mod tests {
             .into_iter()
             .chain([absolute.clone().into_os_string()]);
 
-        opened.add(arguments, &folder);
-
-        assert_eq!(opened.take(), [folder.join("a.txt"), absolute]);
-        assert!(opened.take().is_empty());
+        assert_eq!(
+            files_from(arguments, &folder),
+            [folder.join("a.txt"), absolute]
+        );
     }
 }
