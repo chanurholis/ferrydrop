@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FerryDrop: send files between Linux and iPhone</title>
+    <meta
+      name="description"
+      content="FerryDrop sends files, text and links between Linux and the phones and computers around you. No cloud and no account."
+    />
+    <meta
+      property="og:title"
+      content="FerryDrop: send files between Linux and iPhone"
+    />
+    <meta
+      property="og:description"
+      content="Send files, text and links to nearby devices. No cloud and no account."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+
+    <header class="top wrap">
+      <a class="brand" href="#main"
+        ><img src="icon.svg" alt="" width="36" height="36" />FerryDrop</a
+      >
+      <nav aria-label="Page">
+        <a href="#use">How to use it</a>
+        <a href="#how">How it works</a>
+        <a href="#questions">Questions</a>
+        <a href="https://github.com/chanurholis/ferrydrop">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="wrap">
+          <h1>From Linux to iPhone, and back.</h1>
+          <p class="lede">
+            FerryDrop sends files, text and links between your Linux computer
+            and the phones and computers around you. They only need to be on the
+            same network. No cloud, no account.
+          </p>
+          <!-- Without JavaScript, the download links lead to the list of all files. -->
+          <div class="actions">
+            <a
+              class="button"
+              href="https://github.com/chanurholis/ferrydrop/releases/latest"
+              data-file="FerryDrop_{version}_amd64.deb"
+            >
+              Download for Ubuntu
+              <small>.deb, 9 MB</small>
+            </a>
+            <a class="button plain" href="#download">Other systems</a>
+          </div>
+          <p class="note">
+            Free, with the MIT license. <span data-version></span>
+          </p>
+        </div>
+
+        <div class="crossing" aria-hidden="true">
+          <svg
+            class="shore left"
+            viewBox="0 0 260 200"
+            width="260"
+            height="200"
+          >
+            <path class="land" d="M0 116h214v84H0z" />
+            <path class="post" d="M190 116h12v84h-12zM150 116h12v84h-12z" />
+            <rect class="device" x="62" y="34" width="112" height="74" rx="7" />
+            <rect class="screen" x="70" y="42" width="96" height="58" rx="2" />
+            <path class="device" d="M46 106h144l8 10H38z" />
+            <path class="mark" d="M118 56v26M106 72l12 12 12-12" />
+          </svg>
+
+          <svg class="ferry" viewBox="0 0 220 150" width="220" height="150">
+            <g class="cargo">
+              <path class="photo" d="M116 22h58v66h-58z" />
+              <circle class="sun" cx="158" cy="38" r="6" />
+              <path class="hill" d="M116 88V70l18-18 20 20 10-9 10 9v16z" />
+              <path class="file" d="M52 12h38l18 18v58H52z" />
+              <path class="fold" d="M90 12l18 18H90z" />
+              <path class="lines" d="M62 44h36M62 56h36M62 68h22" />
+            </g>
+            <path
+              class="hull"
+              d="M6 88h208l-30 48a14 14 0 0 1-12 7H48a14 14 0 0 1-12-7z"
+            />
+            <path class="stripe" d="M20 104h180" />
+          </svg>
+
+          <svg
+            class="shore right"
+            viewBox="0 0 260 200"
+            width="260"
+            height="200"
+          >
+            <path class="land" d="M46 116h214v84H46z" />
+            <path class="post" d="M58 116h12v84H58zM98 116h12v84H98z" />
+            <rect
+              class="device"
+              x="120"
+              y="8"
+              width="60"
+              height="108"
+              rx="10"
+            />
+            <rect class="screen" x="126" y="18" width="48" height="86" rx="2" />
+            <path class="mark" d="M150 44v26M138 60l12 12 12-12" />
+          </svg>
+
+          <svg class="water" width="100%" height="120">
+            <defs>
+              <pattern
+                id="wave"
+                width="80"
+                height="120"
+                patternUnits="userSpaceOnUse"
+              >
+                <path d="M0 16c20 0 20-11 40-11s20 11 40 11v104H0z" />
+              </pattern>
+            </defs>
+            <rect class="far" width="200%" height="120" fill="url(#wave)" />
+            <rect class="near" width="200%" height="120" fill="url(#wave)" />
+          </svg>
+        </div>
+      </section>
+
+      <section class="use" id="use">
+        <div class="wrap">
+          <h2>How to use it</h2>
+          <div class="columns">
+            <ol class="steps">
+              <li>
+                <h3>Install it</h3>
+                <p>
+                  Download the file, open a terminal in the same folder, and
+                  run:
+                </p>
+                <div class="command">
+                  <code id="install"
+                    >sudo apt install ./FerryDrop_*_amd64.deb</code
+                  >
+                  <button type="button" data-copy="install" hidden>Copy</button>
+                </div>
+              </li>
+              <li>
+                <h3>Add what you want to send</h3>
+                <p>
+                  Drop files or folders on the window, or write a text. In
+                  Thunar, right-click a file and select <b>Send To</b>, then
+                  <b>FerryDrop</b>.
+                </p>
+              </li>
+              <li>
+                <h3>Choose who gets it</h3>
+                <p>
+                  <b>The other device has an app.</b> Open FerryDrop or
+                  <a href="https://localsend.org">LocalSend</a> there. Its name
+                  appears under <b>Nearby devices</b>. Select it.
+                </p>
+                <p>
+                  <b>The other device has no app.</b> Select
+                  <b>Show QR code</b> and scan the code with its camera. The
+                  browser opens a page to download your files, and to send some
+                  back.
+                </p>
+              </li>
+              <li>
+                <h3>Receive files</h3>
+                <p>
+                  Leave FerryDrop open, or close the window and it waits in the
+                  tray. It asks before it saves a file. For your own devices,
+                  you can turn the question off.
+                </p>
+              </li>
+            </ol>
+            <figure>
+              <img
+                src="app.webp"
+                width="1960"
+                height="1338"
+                alt="The FerryDrop window. On the left: a file that is ready to send, and two nearby devices. On the right: a photo and a link that were received."
+              />
+              <figcaption>
+                Select a device, and the file is on its way.
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="how" id="how">
+        <div class="wrap">
+          <h2>How it works</h2>
+          <p class="lede">
+            Files go straight from one device to the other, through your own
+            network. They never touch a server on the internet.
+          </p>
+          <ol class="stages">
+            <li>
+              <h3>Find</h3>
+              <p>
+                Both devices say hello in your network, so each one sees the
+                name of the other.
+              </p>
+            </li>
+            <li>
+              <h3>Ask</h3>
+              <p>
+                The receiver sees who wants to send what. Nothing is saved
+                before they accept, except from devices that they trust.
+              </p>
+            </li>
+            <li>
+              <h3>Send</h3>
+              <p>
+                The file crosses as fast as your network allows, without a
+                detour.
+              </p>
+            </li>
+            <li>
+              <h3>Check</h3>
+              <p>
+                An incomplete file is deleted. A finished one never replaces a
+                file you have.
+              </p>
+            </li>
+          </ol>
+
+          <table class="board">
+            <caption>
+              Routes
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Way to share</th>
+                <th scope="col">The other device needs</th>
+                <th scope="col">Connection</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">App to app</th>
+                <td data-label="Needs">FerryDrop or LocalSend</td>
+                <td data-label="Connection">Encrypted</td>
+                <td data-label="Status" class="open">Open</td>
+              </tr>
+              <tr>
+                <th scope="row">Browser</th>
+                <td data-label="Needs">A camera for the QR code</td>
+                <td data-label="Connection">Not encrypted, can have a PIN</td>
+                <td data-label="Status" class="open">Open</td>
+              </tr>
+              <tr>
+                <th scope="row">AirDrop</th>
+                <td data-label="Needs">Nothing</td>
+                <td data-label="Connection">Special Wi-Fi link</td>
+                <td data-label="Status">Not yet</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="remarks">
+            <p>
+              <b>About AirDrop.</b> An iPhone does not show your Linux computer
+              in its AirDrop list yet. That needs a Wi-Fi link that many cards
+              cannot make on Linux. Until then, scan the QR code, or use the
+              free LocalSend app on the iPhone.
+            </p>
+            <p>
+              <b>About public Wi-Fi.</b> Anyone in the same network could read
+              what goes through the browser page. Use it at home or in another
+              network that you trust.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="questions" id="questions">
+        <div class="wrap">
+          <h2>Six short answers</h2>
+          <dl>
+            <div>
+              <dt><b>What</b> is FerryDrop?</dt>
+              <dd>
+                An app that sends files, folders, text and links to devices near
+                you. There is also a version for the command line.
+              </dd>
+            </div>
+            <div>
+              <dt><b>Who</b> is it for?</dt>
+              <dd>
+                People who use Linux next to an iPhone, an Android phone, a Mac
+                or a Windows computer.
+              </dd>
+            </div>
+            <div>
+              <dt><b>When</b> does it help?</dt>
+              <dd>
+                When a photo is on your phone and you need it on your computer
+                now. Both devices must be in the same network, so it cannot send
+                files to another city.
+              </dd>
+            </div>
+            <div>
+              <dt><b>Where</b> do the files go?</dt>
+              <dd>
+                Directly to the other device. Files that you receive are in your
+                Downloads folder, or in another folder that you choose in the
+                settings.
+              </dd>
+            </div>
+            <div>
+              <dt><b>Why</b> not a chat app or the cloud?</dt>
+              <dd>
+                Many chat apps shrink your photos. A cloud needs an account, and
+                sends every file through the internet twice. And Linux has no
+                AirDrop of its own.
+              </dd>
+            </div>
+            <div>
+              <dt><b>How</b> does it work?</dt>
+              <dd>
+                The devices find each other in your network, the receiver
+                accepts, and the file goes straight across. It uses the open
+                LocalSend protocol.
+                <a href="#how">See the four stages</a>.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="download" id="download">
+        <div class="wrap">
+          <h2>Download</h2>
+          <p class="note">
+            <span data-version></span> For computers with a 64-bit Intel or AMD
+            processor.
+          </p>
+          <ul class="files">
+            <li>
+              <div>
+                <h3>Ubuntu and Xubuntu</h3>
+                <p>24.04 or newer.</p>
+              </div>
+              <a
+                class="button"
+                href="https://github.com/chanurholis/ferrydrop/releases/latest"
+                data-file="FerryDrop_{version}_amd64.deb"
+              >
+                Download .deb
+                <small>9 MB</small>
+              </a>
+            </li>
+            <li>
+              <div>
+                <h3>Other Linux systems</h3>
+                <p>
+                  From 2024 or newer. Make the file executable, then open it.
+                </p>
+              </div>
+              <a
+                class="button"
+                href="https://github.com/chanurholis/ferrydrop/releases/latest"
+                data-file="FerryDrop_{version}_amd64.AppImage"
+              >
+                Download AppImage
+                <small>87 MB</small>
+              </a>
+            </li>
+            <li>
+              <div>
+                <h3>Command line</h3>
+                <p>
+                  For scripts and for computers without a screen. Checksums are
+                  there too.
+                </p>
+              </div>
+              <a
+                class="button plain"
+                href="https://github.com/chanurholis/ferrydrop/releases/latest"
+              >
+                See all files
+              </a>
+            </li>
+            <li>
+              <div>
+                <h3>iPhone and iPad</h3>
+                <p>
+                  You need no app: scan the QR code. Or use LocalSend from the
+                  App Store.
+                </p>
+              </div>
+              <a class="button plain" href="https://localsend.org/download"
+                >Get LocalSend</a
+              >
+            </li>
+            <li>
+              <div>
+                <h3>Windows, Mac and Android</h3>
+                <p>
+                  FerryDrop for these systems is not ready yet. Until then, use
+                  LocalSend there. It can talk to FerryDrop on Linux.
+                </p>
+              </div>
+              <a class="button plain" href="https://localsend.org/download"
+                >Get LocalSend</a
+              >
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          FerryDrop is an independent project and is not connected to Apple or
+          LocalSend. AirDrop, iPhone, iPad and Mac are trademarks of Apple Inc.
+        </p>
+        <p>
+          <a href="https://github.com/chanurholis/ferrydrop">Source code</a>
+          <a href="https://github.com/chanurholis/ferrydrop/issues"
+            >Report a problem</a
+          >
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

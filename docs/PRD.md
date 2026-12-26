@@ -251,6 +251,7 @@ ferrydrop/
 ├── vendor/
 │   └── localsend/            # The Rust core of LocalSend, unchanged
 ├── docs/
+├── site/                     # The website, plain HTML and CSS
 └── .github/
 ```
 
