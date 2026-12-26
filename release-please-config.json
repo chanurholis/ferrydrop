@@ -17,10 +17,6 @@
           "type": "toml",
           "path": "Cargo.lock",
           "jsonpath": "$.package[?(@.name.value.startsWith('ferrydrop'))].version"
-        },
-        {
-          "type": "generic",
-          "path": "site/site.js"
         }
       ]
     }

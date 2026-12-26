@@ -74,8 +74,7 @@ request as ready.
 - The project follows [Semantic Versioning](https://semver.org). All crates and the app share one
   version.
 - Before `1.0.0`, a breaking change raises the minor version.
-- Do not edit the version or `CHANGELOG.md` by hand. This includes the version in `site/site.js`, which
-  the download buttons use.
+- Do not edit the version or `CHANGELOG.md` by hand.
 - After each `feat` or `fix` merge, a workflow opens or updates a release pull request with the next
   version and the changelog.
 - Packages for Windows and macOS are not built for every pull request, because that takes long.
@@ -90,5 +89,5 @@ The website is in `site/`. It is plain HTML, CSS and JavaScript, so you can open
 browser without building it. Check it on a narrow screen and in a dark theme too, and only describe what
 the newest release can do.
 
-A workflow publishes the website on GitHub Pages after a change in `main` and after a release. GitHub
-Pages needs a public repository, so the workflow does nothing while this one is private.
+A workflow publishes the website on GitHub Pages after a change in `main`. The download buttons ask GitHub
+for the newest release that has their file, so they do not change with a release.

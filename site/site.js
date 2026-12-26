@@ -1,15 +1,46 @@
-// The release workflow changes this number. It must stay on one line with its comment.
-const version = "0.2.0"; // x-release-please-version
+// The website can be newer than the last release, and a new release gets its packages some minutes
+// later. So every button leads to the newest release that has its file. Without an answer from GitHub,
+// the buttons lead to the list of all files.
+const url =
+  "https://api.github.com/repos/chanurholis/ferrydrop/releases?per_page=20";
 
-const files = `https://github.com/chanurholis/ferrydrop/releases/download/v${version}/`;
-
-for (const link of document.querySelectorAll("a[data-file]")) {
-  link.href = files + link.dataset.file.replace("{version}", version);
+function findFile(releases, pattern) {
+  for (const { tag_name: tag, assets } of releases) {
+    const version = tag.replace(/^v/, "");
+    const file = assets.find(
+      ({ name }) => name === pattern.replace("{version}", version),
+    );
+    if (file) return { version, file };
+  }
+  return null;
 }
 
-for (const element of document.querySelectorAll("[data-version]")) {
-  element.textContent = `Version ${version}.`;
+async function updateButtons() {
+  const response = await fetch(url);
+  if (!response.ok) return;
+  const releases = (await response.json()).filter(
+    ({ prerelease }) => !prerelease,
+  );
+
+  for (const link of document.querySelectorAll("a[data-file]")) {
+    const found = findFile(releases, link.dataset.file);
+    if (found) {
+      link.href = found.file.browser_download_url;
+    } else {
+      const note = document.createElement("p");
+      note.textContent = "Coming with the next version";
+      link.replaceWith(note);
+    }
+  }
+
+  const newest = findFile(releases, "FerryDrop_{version}_amd64.deb");
+  if (!newest) return;
+  for (const element of document.querySelectorAll("[data-version]")) {
+    element.textContent = `Version ${newest.version}.`;
+  }
 }
+
+updateButtons().catch(() => {});
 
 // Browsers only allow this on secure pages.
 if (navigator.clipboard) {

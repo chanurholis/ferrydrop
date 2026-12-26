@@ -69,13 +69,3 @@ jobs:
           cd release
           sha256sum -- * > SHA256SUMS
           gh release upload "$TAG" -- *
-
-  # The download buttons lead to the packages of the new version, so the website comes last.
-  website:
-    name: Website
-    needs: publish
-    permissions:
-      contents: read
-      id-token: write
-      pages: write
-    uses: ./.github/workflows/website.yml
