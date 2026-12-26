@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
     paths: [site/**, .github/workflows/website.yml]
-  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -13,11 +12,6 @@ permissions:
 jobs:
   deploy:
     name: Deploy
-    # GitHub Pages needs a public repository. The commit of a release waits for its packages:
-    # the release workflow calls this one after it has published them.
-    if: >-
-      !github.event.repository.private
-      && (github.workflow != 'Website' || !startsWith(github.event.head_commit.message, 'chore(main): release'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
