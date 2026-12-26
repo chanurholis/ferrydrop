@@ -17,6 +17,21 @@ sudo apt install ./ferrydrop-cli_*_amd64.deb # the command line app
 
 For other Linux systems, download the `.AppImage` file, make it executable and start it.
 
+## Install on Windows
+
+Download and open `FerryDrop_*_x64-setup.exe`. It does not need administrator rights. Windows warns you
+about it, because the installer is not signed: a certificate costs money. To continue, select **More
+info**, then **Run anyway**. You can compare the file with `SHA256SUMS` on the releases page first:
+
+```powershell
+Get-FileHash FerryDrop_*_x64-setup.exe
+```
+
+When Windows asks about the network, allow **private networks**. Without this, other devices cannot find
+your computer.
+
+The command line app is in `ferrydrop-cli_*_windows_x64.zip`.
+
 ## Use the desktop app
 
 The other device needs the FerryDrop or [LocalSend](https://localsend.org) app, and must be on the same
@@ -28,7 +43,8 @@ network.
 - **Your own devices:** select **Accept files without asking** to trust a device. FerryDrop remembers its
   certificate, not only its name, and warns you when another device uses the same name.
 - **Hide:** turn off the switch at the top. Other devices cannot find you or send files to you.
-- **From the file manager:** in Thunar, right-click files and select **Send To > FerryDrop**.
+- **From the file manager:** right-click files in Thunar or Windows Explorer and select **Send to >
+  FerryDrop**.
 - **Share without an app:** select **Show QR code**, then scan the code with the other device. Its browser
   can download your files and send files back. The connection is not encrypted, so use this only in a
   network that you trust.

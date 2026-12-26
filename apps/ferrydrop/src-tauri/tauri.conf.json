@@ -43,6 +43,11 @@
           "/usr/share/Thunar/sendto/ferrydrop.desktop": "linux/ferrydrop-sendto.desktop"
         }
       }
+    },
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/hooks.nsh"
+      }
     }
   }
 }

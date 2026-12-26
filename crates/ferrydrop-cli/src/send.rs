@@ -18,6 +18,9 @@ use crate::{
 /// Finds the device, sends everything and waits for the result.
 pub async fn run(cli: &Cli, options: &SendArgs) -> anyhow::Result<Outcome> {
     let mut session = Session::start(cli, None).await?;
+    if cli.json {
+        output::json(&session.ready())?;
+    }
     let result = send(&mut session, options, cli.json).await;
     session.node.stop().await;
     result

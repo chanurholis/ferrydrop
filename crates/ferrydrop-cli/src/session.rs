@@ -7,7 +7,7 @@ use ferrydrop_core::{DeviceKind, Event, FileStore, Identity, Settings, TrustStor
 use ferrydrop_localsend::{Node, NodeConfig};
 use tokio::sync::mpsc;
 
-use crate::args::Cli;
+use crate::{args::Cli, output::Notice};
 
 /// This device on the network, and what happens there.
 pub struct Session {
@@ -17,6 +17,7 @@ pub struct Session {
     pub events: mpsc::UnboundedReceiver<Event>,
     /// The name that others see.
     pub name: String,
+    id: String,
 }
 
 /// The folder for settings and the device identity.
@@ -34,9 +35,12 @@ impl Session {
         let settings = Settings::load(&dir)?;
         let name = cli.name.clone().unwrap_or(settings.device_name);
 
+        let identity = Identity::load_or_create(&dir)?;
+        let id = identity.fingerprint().to_owned();
+
         let (sender, events) = mpsc::unbounded_channel();
         let config = NodeConfig {
-            identity: Identity::load_or_create(&dir)?,
+            identity,
             name: name.clone(),
             kind: DeviceKind::Computer,
             port: cli.port.unwrap_or(settings.port),
@@ -44,6 +48,20 @@ impl Session {
             trusted: Arc::new(TrustStore::load(&dir)?),
         };
         let node = Node::start(config, sender).await?;
-        Ok(Self { node, events, name })
+        Ok(Self {
+            node,
+            events,
+            name,
+            id,
+        })
+    }
+
+    /// What scripts need to know about this device.
+    pub fn ready(&self) -> Notice<'_> {
+        Notice::Ready {
+            id: &self.id,
+            name: &self.name,
+            port: self.node.port(),
+        }
     }
 }
