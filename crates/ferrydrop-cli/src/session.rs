@@ -19,14 +19,18 @@ pub struct Session {
     pub name: String,
 }
 
+/// The folder for settings and the device identity.
+pub fn config_dir(cli: &Cli) -> anyhow::Result<PathBuf> {
+    cli.config_dir
+        .clone()
+        .or_else(settings::default_config_dir)
+        .context("this system has no home folder; use --config-dir")
+}
+
 impl Session {
     /// Goes online. Files are saved to `download_dir`, or to the folder from the settings.
     pub async fn start(cli: &Cli, download_dir: Option<PathBuf>) -> anyhow::Result<Self> {
-        let dir = cli
-            .config_dir
-            .clone()
-            .or_else(settings::default_config_dir)
-            .context("this system has no home folder; use --config-dir")?;
+        let dir = config_dir(cli)?;
         let settings = Settings::load(&dir)?;
         let name = cli.name.clone().unwrap_or(settings.device_name);
 

@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 use crate::{
     Outcome,
     args::{Cli, ReceiveArgs},
-    output::{self, Progress},
+    output::{self, Notice, Progress},
     session::Session,
 };
 
@@ -20,21 +20,34 @@ pub async fn run(cli: &Cli, options: &ReceiveArgs) -> anyhow::Result<Outcome> {
         bail!("there is no terminal to ask in; use --yes to accept everything");
     }
 
+    if cli.json && !options.yes {
+        bail!("--json cannot ask; use --yes to accept everything");
+    }
+
     let mut session = Session::start(cli, options.dir.clone()).await?;
-    println!(
-        "Ready to receive as {:?} on port {}. Press Ctrl+C to stop.",
-        session.name,
-        session.node.port()
-    );
+    let port = session.node.port();
+    if cli.json {
+        let name = &session.name;
+        output::json(&Notice::Ready { name, port })?;
+    } else {
+        println!(
+            "Ready to receive as {:?} on port {port}. Press Ctrl+C to stop.",
+            session.name
+        );
+    }
     let result = tokio::select! {
-        result = receive(&mut session, options) => result,
+        result = receive(&mut session, options, cli.json) => result,
         _ = tokio::signal::ctrl_c() => Ok(Outcome::Success),
     };
     session.node.stop().await;
     result
 }
 
-async fn receive(session: &mut Session, options: &ReceiveArgs) -> anyhow::Result<Outcome> {
+async fn receive(
+    session: &mut Session,
+    options: &ReceiveArgs,
+    json: bool,
+) -> anyhow::Result<Outcome> {
     let mut answers = Answers::default();
     let mut progress = Progress::new();
     let mut asked: Option<String> = None;
@@ -52,7 +65,13 @@ async fn receive(session: &mut Session, options: &ReceiveArgs) -> anyhow::Result
             }
         };
 
+        if json {
+            output::json(&event)?;
+        }
         match event {
+            Event::Offer { offer } if json => {
+                session.node.answer(&offer.id, true);
+            }
             Event::Offer { offer } => {
                 println!("{}", output::offer(&offer));
                 if options.yes {
@@ -70,19 +89,25 @@ async fn receive(session: &mut Session, options: &ReceiveArgs) -> anyhow::Result
                 }
             }
             Event::Message { sender, text } => {
-                println!("{}: {}", sender.name, clean_text(&text));
+                if !json {
+                    println!("{}: {}", sender.name, clean_text(&text));
+                }
                 if options.once {
                     return Ok(Outcome::Success);
                 }
             }
             Event::Transfer { transfer } if transfer.direction == Direction::Receive => {
-                progress.update(&transfer);
+                if !json {
+                    progress.update(&transfer);
+                }
                 if transfer.state.is_final() {
-                    let outcome = report(&transfer);
+                    let outcome = report(&transfer, json);
                     if options.once {
                         return outcome;
                     }
-                    if let Err(error) = outcome {
+                    if let Err(error) = outcome
+                        && !json
+                    {
                         eprintln!("Error: {error:#}");
                     }
                     progress = Progress::new();
@@ -94,11 +119,16 @@ async fn receive(session: &mut Session, options: &ReceiveArgs) -> anyhow::Result
     }
 }
 
-fn report(transfer: &Transfer) -> anyhow::Result<Outcome> {
-    for path in &transfer.saved {
-        println!("Saved {}", path.display());
+fn report(transfer: &Transfer, json: bool) -> anyhow::Result<Outcome> {
+    if !json {
+        for path in &transfer.saved {
+            println!("Saved {}", path.display());
+        }
     }
     match transfer.state {
+        // The last line already has the result.
+        TransferState::Done if json => Ok(Outcome::Success),
+        TransferState::Cancelled if json => Ok(Outcome::Cancelled),
         TransferState::Failed => bail!("{}", output::problem(transfer)),
         TransferState::Cancelled => {
             println!("The transfer was cancelled.");

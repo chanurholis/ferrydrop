@@ -14,6 +14,7 @@ repository = "https://github.com/chanurholis/ferrydrop"
 publish = false
 
 [workspace.dependencies]
+ferrydrop-airdrop = { path = "crates/ferrydrop-airdrop" }
 ferrydrop-core = { path = "crates/ferrydrop-core" }
 ferrydrop-localsend = { path = "crates/ferrydrop-localsend" }
 ferrydrop-web = { path = "crates/ferrydrop-web" }

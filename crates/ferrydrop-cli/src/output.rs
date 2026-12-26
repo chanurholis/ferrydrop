@@ -1,9 +1,39 @@
 //! Shows devices, sizes and progress.
 
+use std::io::{self, Write};
+
 use ferrydrop_core::{Device, Offer, Transfer, TransferState, Trust};
 use indicatif::{HumanBytes, HumanDuration, ProgressBar, ProgressStyle};
+use serde::Serialize;
 
 const MAX_LISTED_FILES: usize = 10;
+
+/// Things that only this program reports. All others are events of the core.
+#[derive(Serialize)]
+#[serde(tag = "event", rename_all = "snake_case")]
+pub enum Notice<'a> {
+    /// Other devices can send files now.
+    Ready {
+        /// The name that others see.
+        name: &'a str,
+        /// The port in use.
+        port: u16,
+    },
+    /// The command failed.
+    Error {
+        /// What went wrong.
+        message: &'a str,
+    },
+}
+
+/// Writes one line for scripts. It is sent at once, even if the output is a pipe.
+pub fn json(value: &impl Serialize) -> io::Result<()> {
+    let mut line = serde_json::to_vec(value)?;
+    line.push(b'\n');
+    let mut output = io::stdout().lock();
+    output.write_all(&line)?;
+    output.flush()
+}
 
 /// One line about a device.
 pub fn device(device: &Device) -> String {

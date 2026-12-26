@@ -1291,6 +1291,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferrydrop-airdrop"
+version = "0.2.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "ferrydrop-app"
 version = "0.2.0"
 dependencies = [
@@ -1318,9 +1325,12 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
+ "ferrydrop-airdrop",
  "ferrydrop-core",
  "ferrydrop-localsend",
  "indicatif",
+ "serde",
+ "serde_json",
  "tempfile",
  "tokio",
  "tracing-subscriber",
@@ -1333,6 +1343,7 @@ dependencies = [
  "directories",
  "fs4",
  "gethostname",
+ "if-addrs",
  "parking_lot",
  "rcgen",
  "rsa",
@@ -1343,6 +1354,7 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "toml",
+ "tracing",
  "walkdir",
 ]
 
@@ -1372,7 +1384,6 @@ dependencies = [
  "axum",
  "ferrydrop-core",
  "futures-util",
- "if-addrs",
  "mime_guess",
  "parking_lot",
  "percent-encoding",

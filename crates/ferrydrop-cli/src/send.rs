@@ -18,12 +18,12 @@ use crate::{
 /// Finds the device, sends everything and waits for the result.
 pub async fn run(cli: &Cli, options: &SendArgs) -> anyhow::Result<Outcome> {
     let mut session = Session::start(cli, None).await?;
-    let result = send(&mut session, options).await;
+    let result = send(&mut session, options, cli.json).await;
     session.node.stop().await;
     result
 }
 
-async fn send(session: &mut Session, options: &SendArgs) -> anyhow::Result<Outcome> {
+async fn send(session: &mut Session, options: &SendArgs, json: bool) -> anyhow::Result<Outcome> {
     let device = find(session, options).await?;
     let content = match &options.text {
         Some(text) => Content::Text(text.clone()),
@@ -35,13 +35,15 @@ async fn send(session: &mut Session, options: &SendArgs) -> anyhow::Result<Outco
         .await?;
 
     let transfer = tokio::select! {
-        transfer = wait(&session.node, &mut session.events) => transfer?,
+        transfer = wait(&session.node, &mut session.events, json) => transfer?,
         _ = tokio::signal::ctrl_c() => {
             session.node.cancel(&id).await;
-            wait(&session.node, &mut session.events).await?
+            wait(&session.node, &mut session.events, json).await?
         }
     };
     match transfer.state {
+        // The last line already has the result.
+        TransferState::Done if json => Ok(Outcome::Success),
         TransferState::Refused => {
             eprintln!("{} refused.", transfer.peer);
             Ok(Outcome::Refused)
@@ -100,13 +102,19 @@ async fn find(session: &mut Session, options: &SendArgs) -> anyhow::Result<Devic
 async fn wait(
     node: &ferrydrop_localsend::Node,
     events: &mut mpsc::UnboundedReceiver<Event>,
+    json: bool,
 ) -> anyhow::Result<Transfer> {
     let progress = Progress::new();
     loop {
         if let Event::Transfer { transfer } = next(node, events).await?
             && transfer.direction == Direction::Send
         {
-            progress.update(&transfer);
+            if json {
+                let transfer = transfer.clone();
+                output::json(&Event::Transfer { transfer })?;
+            } else {
+                progress.update(&transfer);
+            }
             if transfer.state.is_final() {
                 return Ok(transfer);
             }
