@@ -491,6 +491,20 @@ fn system_name() -> &'static str {
     }
 }
 
+/// Single steps of a cancelled transfer, to test them in an unusual order.
+#[cfg(test)]
+impl Node {
+    /// Refuses the next files of a transfer, but does not tell the sender.
+    pub(crate) async fn close_session(&self, id: &str) {
+        self.shared.server.cancel_v2_session(id).await;
+    }
+
+    /// Handles the message of a receiver that cancelled a transfer.
+    pub(crate) fn cancelled_by(&self, host: &str, session: &str) {
+        self.shared.sending.cancelled_by(host, session);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
