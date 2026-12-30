@@ -13,7 +13,7 @@ use tauri::{
 use tauri_plugin_opener::OpenerExt;
 
 use super::{Details, Result};
-use crate::opened::{self, Opened};
+use crate::opened;
 
 /// Access to the phone.
 pub struct Phone(AppHandle);
@@ -46,7 +46,8 @@ impl Phone {
 
     /// The file dialog of iOS already returns copies.
     pub async fn copy_files(&self, uris: Vec<String>) -> Result<Vec<PathBuf>> {
-        Ok(to_paths(uris.iter().filter_map(|uri| Url::parse(uri).ok())))
+        let urls: Vec<Url> = uris.iter().filter_map(|uri| Url::parse(uri).ok()).collect();
+        Ok(opened::to_paths(&urls))
     }
 
     /// Shows the received files in the app Files.
@@ -74,18 +75,7 @@ pub fn opened(app: &AppHandle, urls: Vec<Url>) {
     for url in &urls {
         allow_access(url);
     }
-    let files = to_paths(urls.into_iter());
-    opened::add(
-        app,
-        Opened {
-            files,
-            ..Opened::default()
-        },
-    );
-}
-
-fn to_paths(urls: impl Iterator<Item = Url>) -> Vec<PathBuf> {
-    urls.filter_map(|url| url.to_file_path().ok()).collect()
+    opened::add_urls(app, &urls);
 }
 
 /// iOS only lends files of other apps. The app keeps the access until it ends, because the user can

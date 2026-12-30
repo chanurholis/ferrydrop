@@ -238,13 +238,16 @@ jobs:
             target/release/ferrydrop --config-dir "$RUNNER_TEMP/sender"
       - name: Open the share sheet
         run: |
-          /Applications/FerryDrop.app/Contents/MacOS/ferrydrop-app "$PWD/README.md" &
+          # Finder opens files with the app in the same way.
+          open -a /Applications/FerryDrop.app README.md
           sleep 5
           mkdir screenshots
           screencapture screenshots/1-window.png
           osascript tests/interop/share_sheet.applescript
           screencapture screenshots/2-share-sheet.png
-          kill %1
+          killall ferrydrop-app
+      - name: Open the closed window again, and quit
+        run: bash tests/interop/macos_window.sh target/release/ferrydrop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
