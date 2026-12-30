@@ -74,7 +74,7 @@ network.
 - **AirDrop on a Mac:** select **Share with AirDrop and other apps** to open the share sheet of macOS.
 - **Hide:** turn off the switch at the top. Other devices cannot find you or send files to you.
 - **From the file manager:** right-click files in Thunar or Windows Explorer and select **Send to >
-  FerryDrop**.
+  FerryDrop**. In Finder, select **Open With > FerryDrop**, or drop the files on the icon in the Dock.
 - **Share without an app:** select **Show QR code**, then scan the code with the other device. Its browser
   can download your files and send files back. The connection is not encrypted, so use this only in a
   network that you trust.

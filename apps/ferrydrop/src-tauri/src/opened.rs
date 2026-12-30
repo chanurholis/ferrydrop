@@ -6,6 +6,8 @@ use std::{
 };
 
 use serde::Serialize;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+use tauri::Url;
 use tauri::{AppHandle, Emitter, Manager};
 
 /// Tells the window that something is waiting.
@@ -60,9 +62,39 @@ pub fn add(app: &AppHandle, opened: Opened) {
     }
 }
 
+/// Adds files that a system from Apple reports as links.
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub fn add_urls(app: &AppHandle, urls: &[Url]) {
+    let files = to_paths(urls);
+    add(
+        app,
+        Opened {
+            files,
+            ..Opened::default()
+        },
+    );
+}
+
+/// Returns the paths of links to files. Other links are left out.
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub fn to_paths(urls: &[Url]) -> Vec<PathBuf> {
+    urls.iter()
+        .filter_map(|url| url.to_file_path().ok())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn only_links_to_files_become_paths() {
+        let urls = ["file:///tmp/a%20b.txt", "https://example.com/c.txt"]
+            .map(|url| Url::parse(url).unwrap());
+
+        assert_eq!(to_paths(&urls), [PathBuf::from("/tmp/a b.txt")]);
+    }
 
     #[test]
     fn everything_is_taken_once() {

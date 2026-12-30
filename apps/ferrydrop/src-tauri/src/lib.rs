@@ -111,6 +111,8 @@ pub fn run() -> ExitCode {
                 if let tauri::RunEvent::Opened { urls } = _event {
                     phone::opened(_app, urls);
                 }
+                #[cfg(target_os = "macos")]
+                desktop::handle_system_event(_app, _event);
             });
             ExitCode::SUCCESS
         }

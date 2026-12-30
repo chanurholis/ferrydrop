@@ -6,6 +6,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(target_os = "macos")]
+use tauri::RunEvent;
 use tauri::{
     AppHandle, Manager,
     menu::{Menu, MenuItem},
@@ -114,6 +116,23 @@ pub fn quit(app: &AppHandle) {
         app.state::<Service>().stop().await;
         app.exit(0);
     });
+}
+
+/// Handles what macOS reports to the app itself instead of its window.
+#[cfg(target_os = "macos")]
+pub fn handle_system_event(app: &AppHandle, event: RunEvent) {
+    match event {
+        // The user selected the icon in the Dock, or opened the app again.
+        RunEvent::Reopen { .. } => show_window(app),
+        RunEvent::Opened { urls } => {
+            opened::add_urls(app, &urls);
+            show_window(app);
+        }
+        // Quitting with the menu, the Dock or a logout does not use `quit`. The process ends after
+        // this event, so it must wait here. If `quit` was used, there is nothing left to stop.
+        RunEvent::Exit => tauri::async_runtime::block_on(app.state::<Service>().stop()),
+        _ => {}
+    }
 }
 
 #[cfg(test)]
