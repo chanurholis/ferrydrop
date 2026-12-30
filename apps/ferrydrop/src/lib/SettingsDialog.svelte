@@ -3,6 +3,7 @@
 
   import { pickFolder, saveSettings } from "./api";
   import { explain, t } from "./i18n.svelte";
+  import Icon from "./Icon.svelte";
   import type { Overview, Settings, TrustedDevice } from "./types";
 
   interface Props {
@@ -54,7 +55,9 @@
       <span id="folder-label">{t("settings.folder")}</span>
       <output aria-labelledby="folder-label">{changed.download_dir}</output>
       {#if !isPhone}
-        <button type="button" onclick={chooseFolder}>{t("settings.choose")}</button>
+        <button type="button" onclick={chooseFolder}>
+          <Icon name="folder" />{t("settings.choose")}
+        </button>
       {/if}
     </div>
     <label class="field">
@@ -70,7 +73,7 @@
       </select>
     </label>
     {#if !isPhone}
-      <label>
+      <label class="check">
         <input type="checkbox" bind:checked={changed.keep_running} />
         {t("settings.keepRunning")}
       </label>
@@ -85,11 +88,11 @@
               <span title={device.id}>{device.name}</span>
               <button
                 type="button"
-                class="quiet"
+                class="round"
                 aria-label={t("settings.distrust", { name: device.name })}
                 onclick={() => setTrusted(device, false)}
               >
-                ×
+                <Icon name="close" />
               </button>
             </li>
           {/each}

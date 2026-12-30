@@ -53,3 +53,14 @@ test("keeps the files after a text was sent", () => {
   expect(draft.text).toBe("");
   expect(draft.files).toEqual(["/a"]);
 });
+
+test("notices every change of the user", () => {
+  const draft = new Draft();
+  draft.addFiles(["/a", "/b"]);
+  const before = draft.revision;
+
+  draft.removeAllFiles();
+
+  expect(draft.files).toEqual([]);
+  expect(draft.revision).toBeGreaterThan(before);
+});

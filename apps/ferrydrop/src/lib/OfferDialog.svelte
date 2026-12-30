@@ -3,6 +3,7 @@
 
   import { formatBytes } from "./format";
   import { countFiles, t } from "./i18n.svelte";
+  import Icon from "./Icon.svelte";
   import type { Offer, TrustedDevice } from "./types";
 
   interface Props {
@@ -52,6 +53,7 @@
   <ul class="files">
     {#each offer.files.slice(0, MAX_FILES) as file, index (index)}
       <li>
+        <Icon name="file" />
         <span title={file.name}>{file.name}</span>
         <small>{formatBytes(file.size)}</small>
       </li>
@@ -63,10 +65,10 @@
   <div class="actions end">
     <!-- The first button gets the focus, so pressing Enter by accident saves nothing. -->
     <button onclick={() => finish(false)}>{t("decline")}</button>
-    <button class="primary" onclick={accept}>{t("accept")}</button>
+    <button class="primary" onclick={accept}><Icon name="check" />{t("accept")}</button>
   </div>
   {#if offer.sender.id}
-    <label>
+    <label class="check">
       <input type="checkbox" bind:checked={trust} />
       {t("offer.trust")}
     </label>

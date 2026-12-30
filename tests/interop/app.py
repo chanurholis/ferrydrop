@@ -37,6 +37,7 @@ def main() -> None:
         test.decline_file_in_app()
         test.receive_link_in_app()
         test.read_window_like_a_screen_reader()
+        test.use_narrow_window()
         test.receive_with_closed_window()
         test.open_file_from_file_manager()
         test.trust_device_and_receive_folders()
@@ -91,11 +92,11 @@ class Test:
         return process
 
     def send_text_from_app(self) -> None:
-        # The switch, the settings, the kind of content, the text, the PIN, "Search again", the first device.
+        # The switch, the settings, the kind of content, the text, "Search again", the first device.
         press("Tab", "Tab", "Tab", "Right", "Tab")
         output("xdotool", "type", "Hello from the app")
         self.wait_for_devices()
-        press("Tab", "Tab", "Tab")
+        press("Tab", "Tab")
         self.screenshot("1-send")
         press("Return")
         received, _ = self.receiver.communicate(timeout=TIMEOUT)
@@ -134,6 +135,47 @@ class Test:
         print("OK: received a link")
 
     def read_window_like_a_screen_reader(self) -> None:
+        names = self.controls()
+        for name in ("Settings", "Text or link to send", "Show QR code", "Copy", "Show in folder"):
+            expect(name in names, f"A screen reader cannot find {name!r}, only {names}")
+        expect("QR code" not in names, "A wide window has a bar for its views")
+        print(f"OK: a screen reader can read {len(names)} controls")
+
+    def use_narrow_window(self) -> None:
+        window = output("xdotool", "getactivewindow").strip()
+        geometry = output("xdotool", "getwindowgeometry", "--shell", window)
+        size = dict(line.split("=", 1) for line in geometry.split())
+        output("xdotool", "windowsize", "--sync", window, "380", "700")
+        time.sleep(1)
+        # The window shows what arrived, because the user accepted a file.
+        views = {"Activity": "Clear finished", "QR code": "Show QR code", "Send": "Text or link to send"}
+        for view, control in views.items():
+            self.press_control(view)
+            names = self.controls()
+            visible = [name for name in views.values() if name in names]
+            expect(visible == [control], f"The view {view!r} shows {names}")
+            self.screenshot(f"5-narrow-{view.lower().replace(' ', '-')}")
+        output("xdotool", "windowsize", "--sync", window, size["WIDTH"], size["HEIGHT"])
+        time.sleep(1)
+        print("OK: used a narrow window")
+
+    def controls(self) -> list[str]:
+        """Returns the names of everything that a screen reader can use, and checks that each has one."""
+        names = []
+        for element in self.elements():
+            names.append(element.get_name())
+            expect(names[-1] != "", f"A {element.get_role_name()} has no name. The others are {names}")
+        return names
+
+    def press_control(self, name: str) -> None:
+        for element in self.elements():
+            if element.get_name() == name:
+                element.do_action(0)
+                time.sleep(0.5)
+                return
+        sys.exit(f"There is no control with the name {name!r}")
+
+    def elements(self) -> list[Atspi.Accessible]:
         controls = {
             Atspi.Role.CHECK_BOX,
             Atspi.Role.COMBO_BOX,
@@ -143,17 +185,14 @@ class Test:
             Atspi.Role.RADIO_BUTTON,
         }
         Atspi.init()
-        names = []
+        found = []
         waiting = [Atspi.get_desktop(0)]
         while waiting:
             element = waiting.pop()
             waiting += filter(None, map(element.get_child_at_index, range(element.get_child_count())))
             if element.get_role() in controls:
-                names.append(element.get_name())
-                expect(names[-1] != "", f"A {element.get_role_name()} has no name. The others are {names}")
-        for name in ("Settings", "Text or link to send", "Show QR code", "Copy", "Show in folder"):
-            expect(name in names, f"A screen reader cannot find {name!r}, only {names}")
-        print(f"OK: a screen reader can read {len(names)} controls")
+                found.append(element)
+        return found
 
     def receive_with_closed_window(self) -> None:
         notifications = Notifications()

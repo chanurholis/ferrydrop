@@ -1,6 +1,14 @@
 import { expect, test } from "vitest";
 
-import { fileName, formatBytes, formatSeconds, isWebLink, looksLike, secondsLeft } from "./format";
+import {
+  fileName,
+  formatBytes,
+  formatSeconds,
+  isWebLink,
+  looksLike,
+  secondsLeft,
+  formatPercent,
+} from "./format";
 import type { Transfer } from "./types";
 
 test("shows sizes with a fitting unit", () => {
@@ -39,4 +47,11 @@ test("only a single web link counts as a link", () => {
   expect(isWebLink(" https://example.com/?q=1 ")).toBe(true);
   expect(isWebLink("see https://example.com")).toBe(false);
   expect(isWebLink("javascript:alert(1)")).toBe(false);
+});
+
+test("shows a percentage that is only complete at the end", () => {
+  expect(formatPercent(0.456)).toBe("45%");
+  expect(formatPercent(0.999)).toBe("99%");
+  expect(formatPercent(1)).toBe("100%");
+  expect(formatPercent(1.5)).toBe("100%");
 });
