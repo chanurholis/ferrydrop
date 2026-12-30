@@ -1,4 +1,4 @@
-import { language } from "./i18n";
+import { language } from "./i18n.svelte";
 import type { Transfer } from "./types";
 
 const SIZE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
@@ -11,7 +11,7 @@ export function formatBytes(bytes: number): string {
     value /= 1000;
     unit += 1;
   }
-  return new Intl.NumberFormat(language, {
+  return new Intl.NumberFormat(language(), {
     style: "unit",
     unit: SIZE_UNITS[unit] ?? "byte",
     unitDisplay: unit === 0 ? "long" : "short",
@@ -27,7 +27,7 @@ export function formatSeconds(seconds: number): string {
       : seconds < 3600
         ? [Math.round(seconds / 60), "minute"]
         : [seconds / 3600, "hour"];
-  return new Intl.NumberFormat(language, {
+  return new Intl.NumberFormat(language(), {
     style: "unit",
     unit,
     unitDisplay: "long",

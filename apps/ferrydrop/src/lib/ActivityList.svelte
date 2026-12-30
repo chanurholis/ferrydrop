@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "./i18n";
+  import { t } from "./i18n.svelte";
   import MessageEntry from "./MessageEntry.svelte";
   import type { Activity } from "./session.svelte";
   import TransferEntry from "./TransferEntry.svelte";

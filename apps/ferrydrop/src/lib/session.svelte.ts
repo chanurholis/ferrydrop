@@ -1,3 +1,4 @@
+import { useLanguage } from "./i18n.svelte";
 import type {
   CoreEvent,
   Device,
@@ -41,6 +42,7 @@ export class Session {
   #messages = 0;
 
   start(overview: Overview): void {
+    useLanguage(overview.language);
     this.overview = overview;
     this.devices = overview.devices;
     this.trusted = overview.trusted;

@@ -26,6 +26,21 @@ pub struct Settings {
     pub keep_running: bool,
     /// Whether other devices can find this one and send files to it.
     pub visible: bool,
+    /// The language of the app.
+    pub language: Language,
+}
+
+/// A language that the user can choose.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Language {
+    /// The language of the system, or English if the app has no translation for it.
+    #[default]
+    System,
+    /// English.
+    English,
+    /// Bahasa Indonesia.
+    Indonesian,
 }
 
 impl Default for Settings {
@@ -41,6 +56,7 @@ impl Default for Settings {
             port: DEFAULT_PORT,
             keep_running: true,
             visible: true,
+            language: Language::System,
         }
     }
 }
@@ -93,6 +109,7 @@ mod tests {
             port: 40000,
             keep_running: false,
             visible: false,
+            language: Language::Indonesian,
         };
 
         settings.save(dir.path()).unwrap();

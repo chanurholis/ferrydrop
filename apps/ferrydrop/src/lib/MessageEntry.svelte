@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isWebLink } from "./format";
-  import { t } from "./i18n";
+  import { t } from "./i18n.svelte";
 
   interface Props {
     sender: string;

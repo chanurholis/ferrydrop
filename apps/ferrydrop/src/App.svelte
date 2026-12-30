@@ -6,7 +6,7 @@
   import DeviceList from "./lib/DeviceList.svelte";
   import { Draft } from "./lib/draft.svelte";
   import DraftPanel from "./lib/DraftPanel.svelte";
-  import { t } from "./lib/i18n";
+  import { explain, language, t } from "./lib/i18n.svelte";
   import OfferDialog from "./lib/OfferDialog.svelte";
   import { Session } from "./lib/session.svelte";
   import SettingsDialog from "./lib/SettingsDialog.svelte";
@@ -21,13 +21,18 @@
   let settingsOpen = $state(false);
   let draftPanel: DraftPanel;
 
+  // Screen readers need it to pronounce the texts.
+  $effect(() => {
+    document.documentElement.lang = language();
+  });
+
   /** Runs an action and shows the problem if it does not work. */
   async function run<T>(action: () => Promise<T>): Promise<T | undefined> {
     error = null;
     try {
       return await action();
     } catch (problem) {
-      error = String(problem);
+      error = explain(problem);
       return undefined;
     }
   }
@@ -47,7 +52,7 @@
   }
 
   async function start(): Promise<void> {
-    const overview = await run(api.load);
+    const overview = await run(() => api.load(navigator.language));
     if (overview) {
       session.start(overview);
     }

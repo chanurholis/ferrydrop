@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
 
   import { formatBytes } from "./format";
-  import { countFiles, t } from "./i18n";
+  import { countFiles, t } from "./i18n.svelte";
   import type { Offer, TrustedDevice } from "./types";
 
   interface Props {

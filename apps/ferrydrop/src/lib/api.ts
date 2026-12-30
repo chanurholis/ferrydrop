@@ -3,7 +3,8 @@ import { listen, TauriEvent } from "@tauri-apps/api/event";
 
 import type { CoreEvent, Device, Link, Opened, Overview, Settings, TrustedDevice } from "./types";
 
-export const load = () => invoke<Overview>("load");
+/** Goes online. `language` is the language of the system, such as "id-ID". */
+export const load = (language: string) => invoke<Overview>("load", { language });
 export const search = () => invoke<void>("search");
 export const addDevice = (address: string) => invoke<Device>("add_device", { address });
 export const pickFiles = () => invoke<string[]>("pick_files");
