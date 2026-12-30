@@ -13,7 +13,8 @@
 
 3. **Commit small, complete changes.**
 4. **Open a pull request.** Write `Closes #12` in the description so the issue closes on merge.
-5. **Wait for all checks to pass**, then use **Squash and merge**. Delete the branch after merging.
+5. **Run all checks** from [Builds](#builds), then use **Squash and merge**. Delete the branch after
+   merging.
 
 Never push directly to `main`. One pull request solves one issue.
 
@@ -63,11 +64,36 @@ The pull request title uses the same format, because it becomes the commit messa
 
 ## Builds
 
-Builds and tests run in GitHub Actions, not on your computer. To try a change, push your branch, open a
-draft pull request and download the package from the workflow run.
+GitHub Actions only run when somebody starts them. Run these checks on your computer before you open a
+pull request:
 
-Draft pull requests are checked on Linux only. Windows and macOS checks start when you mark the pull
-request as ready.
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --all-features --locked
+cargo deny check
+
+cd apps/ferrydrop
+npm ci
+npm run format:check
+npm run check
+npm test
+npm run build
+```
+
+The app needs WebKitGTK, GTK 3 and the library for the tray icon. On Ubuntu, install
+`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev` and `librsvg2-dev`. To start the app while you
+change it, run `npm run tauri dev` in `apps/ferrydrop`.
+
+Start a workflow in the **Actions** tab, or with `gh workflow run`, when you need another system:
+
+| Workflow | Start it |
+|---|---|
+| CI | For a change that depends on the system. It checks Linux, or also Windows and macOS |
+| Packages | To get installers for one system or for all of them |
+| Pull request title | To check the title of a pull request |
+| Release | After merging, to update the release pull request or to publish |
+| Website | After a change in `site/` |
 
 ## Versions and releases
 
@@ -75,13 +101,12 @@ request as ready.
   version.
 - Before `1.0.0`, a breaking change raises the minor version.
 - Do not edit the version or `CHANGELOG.md` by hand.
-- After each `feat` or `fix` merge, a workflow opens or updates a release pull request with the next
+- Start the **Release** workflow on `main`. It opens or updates a release pull request with the next
   version and the changelog.
-- Packages for Windows and macOS are not built for every pull request, because that takes long.
-  Before a release, start the **Packages** workflow for all systems on the branch of the release pull
-  request, and check that it passes.
-- To release, merge that pull request. The workflow then creates a tag such as `v0.1.0` and a GitHub
-  release.
+- Before a release, start **CI** and **Packages** for all systems on the branch of that pull request, and
+  check that they pass.
+- To release, merge that pull request and start the **Release** workflow again. It then creates a tag
+  such as `v0.1.0` and a GitHub release with the packages.
 
 ## Website
 
@@ -89,5 +114,5 @@ The website is in `site/`. It is plain HTML, CSS and JavaScript, so you can open
 browser without building it. Check it on a narrow screen and in a dark theme too, and only describe what
 the newest release can do.
 
-A workflow publishes the website on GitHub Pages after a change in `main`. The download buttons ask GitHub
-for the newest release that has their file, so they do not change with a release.
+Start the **Website** workflow on `main` to publish the website on GitHub Pages. The download buttons ask
+GitHub for the newest release that has their file, so they do not change with a release.

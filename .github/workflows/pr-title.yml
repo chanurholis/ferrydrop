@@ -1,10 +1,15 @@
 name: Pull request title
 
 on:
-  pull_request:
-    types: [opened, edited, reopened, synchronize]
+  workflow_dispatch:
+    inputs:
+      number:
+        description: The number of the pull request
+        type: number
+        required: true
 
-permissions: {}
+permissions:
+  pull-requests: read
 
 jobs:
   check:
@@ -14,8 +19,11 @@ jobs:
     steps:
       - name: Check the title
         env:
-          TITLE: ${{ github.event.pull_request.title }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ inputs.number }}
         run: |
+          TITLE=$(gh pr view "$NUMBER" --json title --jq .title)
           pattern='^(feat|fix|perf|refactor|docs|test|build|ci|chore)(\([a-z0-9-]+\))?!?: [^A-Z ].*[^.]$'
           if [[ ! "$TITLE" =~ $pattern ]]; then
             echo "::error::The title must look like 'feat(core): add device identity'. See CONTRIBUTING.md."
