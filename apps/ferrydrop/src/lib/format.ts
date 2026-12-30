@@ -19,6 +19,15 @@ export function formatBytes(bytes: number): string {
   }).format(value);
 }
 
+/** Returns a part of a whole such as "45%". It only says 100% when everything is done. */
+export function formatPercent(part: number): string {
+  return new Intl.NumberFormat(language(), {
+    style: "percent",
+    maximumFractionDigits: 0,
+    roundingMode: "floor",
+  }).format(Math.min(1, Math.max(0, part)));
+}
+
 /** Returns a time such as "2 minutes". Short times are rounded up, so it never says 0. */
 export function formatSeconds(seconds: number): string {
   const [value, unit] =

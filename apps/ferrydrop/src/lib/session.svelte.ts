@@ -1,4 +1,5 @@
 import { useLanguage } from "./i18n.svelte";
+import { isActive } from "./transfer";
 import type {
   CoreEvent,
   Device,
@@ -33,14 +34,17 @@ export class Session {
   /** Why the page for browsers was closed the last time. */
   sharingEnd = $state<SharingEnd | null>(null);
 
+  /** How many entries came from other devices since the user last looked at them. */
+  unseen = $state(0);
+  /** The transfer that last changed its state, for screen readers. */
+  changed = $state<Transfer | null>(null);
+
   readonly busy = $derived(
-    this.activity.some(
-      (entry) =>
-        entry.kind === "transfer" &&
-        (entry.transfer.state === "running" || entry.transfer.state === "waiting"),
-    ),
+    this.activity.some((entry) => entry.kind === "transfer" && isActive(entry.transfer)),
   );
 
+  /** The device that each transfer of this window goes to. */
+  #receivers = $state<Record<string, string>>({});
   #messages = 0;
 
   start(overview: Overview): void {
@@ -82,11 +86,38 @@ export class Session {
     }
   }
 
-  hasArrived(transfer: string): boolean {
-    return this.activity.some(
-      (entry) =>
-        entry.kind === "transfer" && entry.id === transfer && entry.transfer.state === "done",
+  transfer(id: string): Transfer | null {
+    const entry = this.activity.find((entry) => entry.id === id);
+    return entry?.kind === "transfer" ? entry.transfer : null;
+  }
+
+  /** Remembers where a transfer goes, because the transfer itself only knows a name. */
+  sentTo(device: string, transfer: string): void {
+    this.#receivers[transfer] = device;
+  }
+
+  /** Returns the newest transfer from this window to a device. */
+  latestTo(device: string): Transfer | null {
+    const entry = this.activity.find(({ id }) => this.#receivers[id] === device);
+    return entry?.kind === "transfer" ? entry.transfer : null;
+  }
+
+  /** Forgets where finished transfers went, so that old results do not stay beside a device. */
+  forgetResults(): void {
+    for (const id of Object.keys(this.#receivers)) {
+      const transfer = this.transfer(id);
+      if (!transfer || !isActive(transfer)) {
+        delete this.#receivers[id];
+      }
+    }
+  }
+
+  /** Removes everything that has ended from the list. The files stay where they are. */
+  clearActivity(): void {
+    this.activity = this.activity.filter(
+      (entry) => entry.kind === "transfer" && isActive(entry.transfer),
     );
+    this.unseen = 0;
   }
 
   sharingStarted(links: Link[]): void {
@@ -100,14 +131,21 @@ export class Session {
 
   #update(transfer: Transfer): void {
     const entry = this.activity.find(({ id }) => id === transfer.id);
+    const previous = entry?.kind === "transfer" ? entry.transfer.state : null;
     if (entry?.kind === "transfer") {
       entry.transfer = transfer;
     } else {
       this.#add({ kind: "transfer", id: transfer.id, transfer });
     }
+    if (previous !== transfer.state) {
+      this.changed = transfer;
+    }
   }
 
   #add(entry: Activity): void {
+    if (entry.kind === "message" || entry.transfer.direction === "receive") {
+      this.unseen += 1;
+    }
     this.activity = [entry, ...this.activity].slice(0, MAX_ACTIVITY);
   }
 }

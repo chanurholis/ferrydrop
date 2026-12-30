@@ -69,17 +69,21 @@ the iPhone, or share with a browser. Both work with FerryDrop.
 The other device needs the FerryDrop or [LocalSend](https://localsend.org) app, and must be on the same
 network.
 
-- **Send:** drop files or folders on the window or write a text, then select a device.
+- **Send:** drop files or folders on the window or write a text, then select a device. If the device needs a
+  PIN, FerryDrop asks for it.
 - **Receive:** the app asks before it saves files. It keeps running in the tray when you close the window,
   and shows a notification with the buttons Accept and Decline. You can change this in the settings.
-- **Your own devices:** select **Accept files without asking** to trust a device. FerryDrop remembers its
-  certificate, not only its name, and warns you when another device uses the same name.
+- **Your own devices:** open the options of a device (**⋮**) and select **Accept files without asking** to
+  trust it. FerryDrop remembers its certificate, not only its name, and warns you when another device uses
+  the same name.
 - **AirDrop on a Mac:** select **Share with AirDrop and other apps** to open the share sheet of macOS.
 - **Hide:** turn off the switch at the top. Other devices cannot find you or send files to you.
 - **Language:** FerryDrop speaks English and Indonesian. It uses the language of your system, and you can
   choose another one in the settings.
 - **From the file manager:** right-click files in Thunar or Windows Explorer and select **Send to >
   FerryDrop**.
+- **Small windows and phones:** the bar at the bottom switches between **Send**, **QR code** and
+  **Activity**.
 - **Share without an app:** select **Show QR code**, then scan the code with the other device. Its browser
   can download your files and send files back. The connection is not encrypted, so use this only in a
   network that you trust.

@@ -1,5 +1,7 @@
 <script lang="ts">
+  import CopyButton from "./CopyButton.svelte";
   import { t } from "./i18n.svelte";
+  import Icon from "./Icon.svelte";
   import type { Link, SharingEnd } from "./types";
 
   interface Props {
@@ -13,6 +15,12 @@
 
   let pin = $state("");
   let starting = $state(false);
+  let startButton = $state<HTMLButtonElement>();
+
+  /** Moves the focus to the button that opens the page. */
+  export function focus(): void {
+    startButton?.focus();
+  }
 
   async function show(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -26,7 +34,7 @@
   }
 </script>
 
-<section aria-labelledby="sharing-title">
+<section class="panel" aria-labelledby="sharing-title">
   <h2 id="sharing-title">{t("sharing")}</h2>
 
   {#if links[0]}
@@ -39,6 +47,10 @@
       height="240"
     />
     <p class="link">{links[0].url}</p>
+    <div class="actions">
+      <CopyButton text={links[0].url} label={t("sharing.copyLink")} />
+      <button onclick={stop}><Icon name="close" />{t("sharing.stop")}</button>
+    </div>
     {#if links.length > 1}
       <details>
         <summary>{t("sharing.otherLinks")}</summary>
@@ -49,8 +61,7 @@
         </ul>
       </details>
     {/if}
-    <p class="hint">{t("sharing.warning")}</p>
-    <button onclick={stop}>{t("sharing.stop")}</button>
+    <p class="hint warning"><Icon name="warning" />{t("sharing.warning")}</p>
   {:else}
     <p class="hint">{t("sharing.hint")}</p>
     {#if end === "unused" || end === "wrong_pin"}
@@ -61,7 +72,9 @@
         <span>{t("sharing.pin")}</span>
         <input bind:value={pin} autocomplete="off" inputmode="numeric" />
       </label>
-      <button disabled={starting}>{t("sharing.start")}</button>
+      <button bind:this={startButton} class="primary" disabled={starting}>
+        <Icon name="browser" />{t("sharing.start")}
+      </button>
     </form>
   {/if}
 </section>

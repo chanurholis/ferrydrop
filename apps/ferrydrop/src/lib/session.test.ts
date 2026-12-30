@@ -49,13 +49,68 @@ describe("Session", () => {
     expect(session.activity[0]).toMatchObject({ transfer: { state: "done", files_done: 1 } });
   });
 
-  test("knows which transfers arrived", () => {
+  test("finds a transfer by its id", () => {
     session.handle({ event: "transfer", transfer });
-    expect(session.hasArrived("transfer")).toBe(false);
+    session.handle({ event: "message", sender: offer.sender, trust: "unknown", text: "hello" });
+
+    expect(session.transfer("transfer")?.state).toBe("waiting");
+    expect(session.transfer("other")).toBeNull();
+    expect(session.transfer("message-1")).toBeNull();
+  });
+
+  test("shows the newest transfer to a device until the user starts something new", () => {
+    session.handle({ event: "transfer", transfer: { ...transfer, state: "done" } });
+    session.handle({ event: "transfer", transfer: { ...transfer, id: "second" } });
+    session.sentTo("phone", "transfer");
+    session.sentTo("phone", "second");
+    expect(session.latestTo("phone")?.id).toBe("second");
+    expect(session.latestTo("laptop")).toBeNull();
+
+    session.forgetResults();
+    expect(session.latestTo("phone")?.id).toBe("second");
+
+    session.handle({ event: "transfer", transfer: { ...transfer, id: "second", state: "done" } });
+    session.forgetResults();
+    expect(session.latestTo("phone")).toBeNull();
+  });
+
+  test("only counts what other devices sent", () => {
+    session.handle({ event: "transfer", transfer });
+    expect(session.unseen).toBe(0);
+
+    session.handle({ event: "message", sender: offer.sender, trust: "unknown", text: "hello" });
+    session.handle({
+      event: "transfer",
+      transfer: { ...transfer, id: "photo", direction: "receive", state: "running" },
+    });
+    session.handle({
+      event: "transfer",
+      transfer: { ...transfer, id: "photo", direction: "receive", state: "done" },
+    });
+    expect(session.unseen).toBe(2);
+  });
+
+  test("keeps running transfers when the list is cleared", () => {
+    session.handle({ event: "transfer", transfer });
+    session.handle({ event: "transfer", transfer: { ...transfer, id: "old", state: "failed" } });
+    session.handle({ event: "message", sender: offer.sender, trust: "unknown", text: "hello" });
+
+    session.clearActivity();
+
+    expect(session.activity.map(({ id }) => id)).toEqual(["transfer"]);
+  });
+
+  test("tells screen readers about a new state, but not about every byte", () => {
+    session.handle({ event: "transfer", transfer: { ...transfer, state: "running" } });
+    const first = session.changed;
+    session.handle({
+      event: "transfer",
+      transfer: { ...transfer, state: "running", bytes_done: 3 },
+    });
+    expect(session.changed).toBe(first);
 
     session.handle({ event: "transfer", transfer: { ...transfer, state: "done" } });
-    expect(session.hasArrived("transfer")).toBe(true);
-    expect(session.hasArrived("other")).toBe(false);
+    expect(session.changed?.state).toBe("done");
   });
 
   test("is busy until every transfer has ended", () => {

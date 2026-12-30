@@ -3,7 +3,8 @@ export class Draft {
   kind = $state<"files" | "text">("files");
   files = $state<string[]>([]);
   text = $state("");
-  pin = $state("");
+  /** Goes up whenever the user changes something. */
+  revision = $state(0);
 
   /** The transfer that carries this draft. It stays here until it arrives, so it can be sent again. */
   #sent: { transfer: string; kind: "files" | "text" } | null = null;
@@ -29,7 +30,13 @@ export class Draft {
     this.changed();
   }
 
+  removeAllFiles(): void {
+    this.files = [];
+    this.changed();
+  }
+
   changed(): void {
+    this.revision += 1;
     this.#sent = null;
   }
 
@@ -51,7 +58,6 @@ export class Draft {
     } else {
       this.text = "";
     }
-    this.pin = "";
     this.#sent = null;
     return files;
   }
