@@ -1,8 +1,7 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,10 +12,11 @@ concurrency:
 jobs:
   version:
     name: Version
+    # Versions only come from the main branch.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      actions: write
       contents: write
       issues: write
       pull-requests: write
@@ -26,15 +26,6 @@ jobs:
     steps:
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
-
-      # GitHub does not start CI for pull requests opened by a workflow, so start it here.
-      - name: Check the release pull request
-        if: steps.release.outputs.prs_created == 'true'
-        env:
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run ci.yml --ref "$BRANCH"
 
   packages:
     name: Packages

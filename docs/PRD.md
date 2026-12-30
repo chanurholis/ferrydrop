@@ -279,13 +279,14 @@ their code into this MIT project.
 
 ## 10. Build, release and versioning
 
-- All builds and tests run in GitHub Actions. Developers download packages from the workflow run to
-  test them.
+- Developers run the checks on their own computer. GitHub Actions build the packages and test the other
+  systems, but only when somebody starts them.
 - Every pull request must pass formatting, linting, tests and a dependency audit.
 - Versions follow [Semantic Versioning](https://semver.org). All crates and the app share one version.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org). A release tool reads them
   to choose the next version and update `CHANGELOG.md`.
-- A tag such as `v0.1.0` starts the release build and publishes the packages with SHA-256 checksums.
+- The release workflow creates a tag such as `v0.1.0`, builds the packages and publishes them with SHA-256
+  checksums.
 
 | Platform | Package |
 |---|---|
