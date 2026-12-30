@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.0](https://github.com/chanurholis/ferrydrop/compare/v0.2.0...v0.3.0) (2026-12-29)
+
+
+### Features
+
+* **app:** add macos packages and the share sheet ([#51](https://github.com/chanurholis/ferrydrop/issues/51)) ([d350eec](https://github.com/chanurholis/ferrydrop/commit/d350eec14c1c3fc0a719d7e16ba33cf7f082390b))
+* **app:** add the android app ([#54](https://github.com/chanurholis/ferrydrop/issues/54)) ([19ff2d6](https://github.com/chanurholis/ferrydrop/commit/19ff2d63b00e4880f3d879b6eebbeef716f5ec58))
+* **app:** add the ios app for the simulator ([#59](https://github.com/chanurholis/ferrydrop/issues/59)) ([66a0ee0](https://github.com/chanurholis/ferrydrop/commit/66a0ee0aa5e6366c677503260318377bb1ba3acf))
+* **app:** add windows packages ([#50](https://github.com/chanurholis/ferrydrop/issues/50)) ([0c535f1](https://github.com/chanurholis/ferrydrop/commit/0c535f12b95ae73520123baa359dc744ade03a89))
+* **cli:** add the doctor command and json output ([#49](https://github.com/chanurholis/ferrydrop/issues/49)) ([e9ec609](https://github.com/chanurholis/ferrydrop/commit/e9ec609c5f5fc772f76b8799e9b5d7054b703cef))
+
+
+### Bug Fixes
+
+* **deps:** update zbus past RUSTSEC-2026-0724 ([#66](https://github.com/chanurholis/ferrydrop/issues/66)) ([ab9b4e9](https://github.com/chanurholis/ferrydrop/commit/ab9b4e9e5aa25b52ba758ec3391467cc3faae2c5))
+* **localsend:** do not list this device itself ([#43](https://github.com/chanurholis/ferrydrop/issues/43)) ([307267d](https://github.com/chanurholis/ferrydrop/commit/307267dba0fb14ee1075102a84cc4511fbe363ea))
+* **localsend:** report a transfer as cancelled by its receiver ([#53](https://github.com/chanurholis/ferrydrop/issues/53)) ([911c8be](https://github.com/chanurholis/ferrydrop/commit/911c8be5c769a573f2cd7d15d731e9f9d833c121))
+* **release:** publish packages that are in folders ([#48](https://github.com/chanurholis/ferrydrop/issues/48)) ([9e6c9b7](https://github.com/chanurholis/ferrydrop/commit/9e6c9b7ba433d13600085ba7613283af34c7c5a6))
+
 ## [0.2.0](https://github.com/chanurholis/ferrydrop/compare/v0.1.0...v0.2.0) (2026-12-25)
 
 
